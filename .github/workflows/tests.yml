@@ -1,0 +1,46 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Compilar, testar e medir cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Obter o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Cache das dependências (JUnit e JaCoCo)
+        uses: actions/cache@v6
+        with:
+          path: lib
+          key: deps-${{ hashFiles('Makefile') }}
+
+      - name: Compilar
+        run: make compile
+
+      - name: Correr os testes com cobertura
+        run: make coverage
+
+      - name: Gerar o Javadoc
+        run: make javadoc
+
+      - name: Publicar o relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: build/coverage
+          if-no-files-found: ignore

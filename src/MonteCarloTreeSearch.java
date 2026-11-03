@@ -1,59 +1,276 @@
 import java.util.List;
+import java.util.Random;
 
-public class MonteCarloTreeSearch
+/**
+ * An agent that chooses its moves with Monte Carlo Tree Search (MCTS).
+ *
+ * <p>
+ * Starting from a tree that only has the current position, MCTS repeats four phases until the time
+ * limit runs out:
+ * <ol>
+ * <li><b>Selection</b>: descend from the root with the {@link UCT} tree policy until reaching a
+ * leaf;</li>
+ * <li><b>Expansion</b>: if the leaf is not terminal, attach all its successors;</li>
+ * <li><b>Simulation</b>: for each new successor, play random moves until the game ends (for a
+ * terminal leaf, its known result is used instead);</li>
+ * <li><b>Backpropagation</b>: for each simulation, add one visit and its result to every node on
+ * the path from where it started back to the root.</li>
+ * </ol>
+ * Finally, it plays the move whose node has the highest number of playouts.
+ *
+ * <p>
+ * Results are always counted from the point of view of MAX, the player whose turn it is at the
+ * root: {@value #WIN} for a MAX win, {@value #DRAW} for a draw and {@value #LOSS} for a MAX loss.
+ *
+ * @author Martim Neves
+ */
+public class MonteCarloTreeSearch implements IAgent
 {
+    /** Reward of a simulation that MAX wins. */
+    public static final double WIN = 1.0;
 
-    private Node selectPromisingNode(Node rootNode)
+    /** Reward of a simulation that ends in a draw. */
+    public static final double DRAW = 0.5;
+
+    /** Reward of a simulation that MAX loses. */
+    public static final double LOSS = 0.0;
+
+    /** How long, in milliseconds, each search may run. */
+    private final long timeLimitMillis;
+
+    /** The exploration constant {@code c} of the UCT formula. */
+    private final double explorationConstant;
+
+    /** Source of randomness of the simulations. */
+    private final Random random;
+
+    /**
+     * Creates an MCTS agent with the default exploration constant ({@link UCT#DEFAULT_EXPLORATION})
+     * and an unseeded source of randomness.
+     *
+     * @pre {@code timeLimitMillis > 0}.
+     * @post the agent searches for {@code timeLimitMillis} milliseconds per move.
+     * @param timeLimitMillis the time budget of each search, in milliseconds
+     * @throws IllegalArgumentException if {@code timeLimitMillis <= 0}
+     */
+    public MonteCarloTreeSearch(long timeLimitMillis)
     {
-        Node node = rootNode;
-        while (node.getChildren().size() != 0)
+        this(timeLimitMillis, UCT.DEFAULT_EXPLORATION, new Random());
+    }
+
+    /**
+     * Creates an MCTS agent.
+     *
+     * @pre {@code timeLimitMillis > 0}, {@code explorationConstant >= 0} and
+     *      {@code random != null}.
+     * @post the agent searches for {@code timeLimitMillis} milliseconds per move, uses
+     *       {@code explorationConstant} as {@code c} and {@code random} in the simulations.
+     * @param timeLimitMillis the time budget of each search, in milliseconds
+     * @param explorationConstant the exploration constant {@code c} of the UCT formula
+     * @param random the source of randomness of the simulations
+     * @throws IllegalArgumentException if any precondition does not hold
+     */
+    public MonteCarloTreeSearch(long timeLimitMillis, double explorationConstant, Random random)
+    {
+        if (timeLimitMillis <= 0)
         {
-            node = UCT.findBestNodeWithUCT(node);
+            throw new IllegalArgumentException("Time limit must be positive.");
+        }
+        if (!(explorationConstant >= 0.0))
+        {
+            throw new IllegalArgumentException("Exploration constant must be >= 0.");
+        }
+        if (random == null)
+        {
+            throw new IllegalArgumentException("Random can't be null.");
+        }
+        this.timeLimitMillis = timeLimitMillis;
+        this.explorationConstant = explorationConstant;
+        this.random = random;
+    }
+
+    /**
+     * Chooses a move with MCTS. If there is only one empty cell, it is returned without searching.
+     *
+     * @pre {@code layout != null} and {@code !layout.isGameOver()}.
+     * @post {@code layout} is unchanged; the result is one of {@code layout.getAvailableMoves()}.
+     * @param layout the current game layout
+     * @return the index of the chosen cell
+     * @throws IllegalArgumentException if {@code layout} is {@code null}
+     * @throws IllegalStateException if the game is already over
+     */
+    @Override
+    public int play(Ilayout layout)
+    {
+        validate(layout);
+        if (layout.getAvailableMoves().size() == 1)
+        {
+            return layout.getAvailableMoves().iterator().next();
+        }
+        return search(layout).getRoot().getChildWithMaxVisits().getState().getMove();
+    }
+
+    /**
+     * Builds the search tree for the given layout by running MCTS iterations until the time limit
+     * runs out. At least one iteration is always run, and the first one expands the root and
+     * simulates once from each of its children.
+     *
+     * @pre {@code layout != null} and {@code !layout.isGameOver()}.
+     * @post {@code layout} is unchanged; the root holds {@code layout}, it has one child per
+     *       available move (each visited at least once), and its visit count is the number of
+     *       simulations run.
+     * @param layout the current game layout
+     * @return the search tree
+     * @throws IllegalArgumentException if {@code layout} is {@code null}
+     * @throws IllegalStateException if the game is already over
+     */
+    public Tree search(Ilayout layout)
+    {
+        validate(layout);
+        long deadline = System.currentTimeMillis() + timeLimitMillis;
+
+        Tree tree = new Tree(new Node(new State(layout)));
+        Node root = tree.getRoot();
+        ID maxPlayer = layout.getTurn();
+
+        do
+        {
+            Node leaf = selectPromisingNode(root, maxPlayer);
+            if (leaf.getState().isTerminal())
+            {
+                // Nothing to expand: the result of the game is already known.
+                backPropagation(leaf, simulateRandomPlayout(leaf, maxPlayer));
+            }
+            else
+            {
+                expandNode(leaf);
+                for (Node child : leaf.getChildren())
+                {
+                    backPropagation(child, simulateRandomPlayout(child, maxPlayer));
+                }
+            }
+        }
+        while (System.currentTimeMillis() < deadline);
+
+        return tree;
+    }
+
+    /**
+     * Selection: descends from the root, choosing at each node the child given by the UCT tree
+     * policy, until it reaches a node without children.
+     *
+     * @pre {@code root != null}.
+     * @post the tree is unchanged; the result is a leaf of the tree.
+     * @param root the root of the tree
+     * @param maxPlayer the player MCTS is choosing a move for
+     * @return the selected leaf
+     */
+    private Node selectPromisingNode(Node root, ID maxPlayer)
+    {
+        Node node = root;
+        while (!node.isLeaf())
+        {
+            node = UCT.findBestNodeWithUCT(node, maxPlayer, explorationConstant);
         }
         return node;
     }
 
+    /**
+     * Expansion: attaches to {@code node} one child per successor of its layout.
+     *
+     * @pre {@code node != null}, {@code node.isLeaf()} and its layout is not terminal.
+     * @post {@code node} has one unvisited child per available move, ordered by move index.
+     * @param node the node to expand
+     */
     private void expandNode(Node node)
     {
-        List<State> possibleStates = node.getState().getAllPossibleStates();
-        possibleStates.forEach(state -> {
-            Node newNode = new Node(state);
-            newNode.setParent(node);
-            newNode.getState().setPlayerNo(node.getState().getOpponent());
-            node.getChildArray().add(newNode);
-        });
+        List<Ilayout> possibleLayouts = node.getState().getLayout().children();
+        for (Ilayout layout : possibleLayouts)
+        {
+            node.addChild(new State(layout));
+        }
     }
 
-    private void backPropogation(Node nodeToExplore, int playerNo)
+    /**
+     * Simulation: from the layout of {@code node}, plays uniformly random moves until the game
+     * ends. If the layout is already terminal, no move is played and its result is returned.
+     *
+     * @pre {@code node != null}.
+     * @post the tree is unchanged.
+     * @param node the node where the simulation starts
+     * @param maxPlayer the player MCTS is choosing a move for
+     * @return the reward of the final position for {@code maxPlayer}: {@link #WIN}, {@link #DRAW}
+     *         or {@link #LOSS}
+     */
+    private double simulateRandomPlayout(Node node, ID maxPlayer)
     {
-        Node tempNode = nodeToExplore;
+        Ilayout current = node.getState().getLayout();
+        while (!current.isGameOver())
+        {
+            List<Ilayout> successors = current.children();
+            current = successors.get(random.nextInt(successors.size()));
+        }
+        return reward(current.getWinner(), maxPlayer);
+    }
+
+    /**
+     * Backpropagation: adds one visit and {@code result} to every node from {@code node} up to the
+     * root.
+     *
+     * @pre {@code node != null} and {@code 0 <= result <= 1}.
+     * @post every node on the path from {@code node} to the root has one more visit and its win
+     *       score increased by {@code result}.
+     * @param node the node where the simulation started
+     * @param result the reward of the simulation, for MAX
+     */
+    private void backPropagation(Node node, double result)
+    {
+        Node tempNode = node;
         while (tempNode != null)
         {
             tempNode.getState().incrementVisit();
-            if (tempNode.getState().getPlayerNo() == playerNo)
-            {
-                tempNode.getState().addScore(WIN_SCORE);
-            }
+            tempNode.getState().addScore(result);
             tempNode = tempNode.getParent();
         }
     }
 
-    private int simulateRandomPlayout(Node node)
+    /**
+     * Converts the winner of a finished game into a reward for MAX.
+     *
+     * @pre {@code winner != null}.
+     * @post nothing changes.
+     * @param winner the winner, or {@link ID#Blank} for a draw
+     * @param maxPlayer the player MCTS is choosing a move for
+     * @return {@link #DRAW} for a draw, {@link #WIN} if {@code winner == maxPlayer}, and
+     *         {@link #LOSS} otherwise
+     */
+    static double reward(ID winner, ID maxPlayer)
     {
-        Node tempNode = new Node(node);
-        State tempState = tempNode.getState();
-        int boardStatus = tempState.getBoard().checkStatus();
-        if (boardStatus == opponent)
+        if (winner == ID.Blank)
         {
-            tempNode.getParent().getState().setWinScore(Integer.MIN_VALUE);
-            return boardStatus;
+            return DRAW;
         }
-        while (boardStatus == Board.IN_PROGRESS)
+        return winner == maxPlayer ? WIN : LOSS;
+    }
+
+    /**
+     * Checks that a search can start from the given layout.
+     *
+     * @pre true.
+     * @post nothing changes.
+     * @param layout the layout to check
+     * @throws IllegalArgumentException if {@code layout} is {@code null}
+     * @throws IllegalStateException if the game is already over
+     */
+    private static void validate(Ilayout layout)
+    {
+        if (layout == null)
         {
-            tempState.togglePlayer();
-            tempState.randomPlay();
-            boardStatus = tempState.getBoard().checkStatus();
+            throw new IllegalArgumentException("Layout can't be null.");
         }
-        return boardStatus;
+        if (layout.isGameOver())
+        {
+            throw new IllegalStateException("Game over. No moves to choose from.");
+        }
     }
 }
