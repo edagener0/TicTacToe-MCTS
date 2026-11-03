@@ -1,5 +1,9 @@
 # Jogo do Galo com Monte Carlo Tree Search
 
+> [!IMPORTANT]
+> **O relatório do trabalho encontra-se em [`docs/relatorio.pdf`](docs/relatorio.pdf).**
+> O código fonte LaTeX está em [`docs/relatorio/relatorio.tex`](docs/relatorio/relatorio.tex) e pode ser recompilado com `make report`.
+
 **Inteligência Artificial 2026/27 — Problema 3: MCTS**
 
 Um agente que joga o Jogo do Galo (Tic-Tac-Toe) com **Monte Carlo Tree Search (MCTS)** e a política de árvore **UCT**, escrito em Java sobre o esqueleto da disciplina (`Ilayout`, `Board`, `Console`, `XAgent`).
@@ -60,6 +64,7 @@ make experiment GAMES=100 EXP_TIME=10
 make test                    # compilar e correr os testes JUnit
 make coverage                # testes + relatório de cobertura JaCoCo (build/coverage/index.html)
 make javadoc                 # documentação (build/javadoc/index.html)
+make report                  # compilar o relatório LaTeX (docs/relatorio.pdf; precisa do pdflatex)
 make zip                     # arquivo para entrega (build/MCTS-PL1-G08.zip)
 make clean                   # apagar build/
 make help                    # listar todos os alvos
@@ -218,7 +223,9 @@ TicTacToe-MCTS/
 ├── Makefile                      compilar, jogar, testar, cobertura, javadoc, zip
 ├── README.md                     este ficheiro (relatório)
 ├── docs/
-│   └── Problem 3 - MCTSv3.1c.pdf o enunciado
+│   ├── Problem 3 - MCTSv3.1c.pdf o enunciado
+│   ├── relatorio.pdf             o relatório
+│   └── relatorio/relatorio.tex   código fonte LaTeX do relatório
 ├── src/
 │   ├── Ilayout.java              interface do jogo (esqueleto, estendida)
 │   ├── ID.java                   Blank / X / O

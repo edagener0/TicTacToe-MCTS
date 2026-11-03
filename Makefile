@@ -41,7 +41,13 @@ DOC_TAGS := -tag pre:a:"Precondition:" -tag post:a:"Postcondition:"
 # Name of the submission archive (make zip).
 ZIP_NAME ?= MCTS-PL1-G08
 
-.PHONY: all help compile play run experiment test coverage javadoc zip deps clean distclean
+# LaTeX report (make report).
+PDFLATEX   ?= pdflatex
+REPORT_DIR := docs/relatorio
+REPORT_OUT := $(BUILD_DIR)/report
+REPORT_PDF := docs/relatorio.pdf
+
+.PHONY: all help compile play run experiment test coverage javadoc report zip deps clean distclean
 
 all: compile
 
@@ -53,6 +59,7 @@ help:
 	@echo "  make test         Compile and run the JUnit test suite"
 	@echo "  make coverage     Run the tests with JaCoCo; report in $(COVERAGE_DIR)/index.html"
 	@echo "  make javadoc      Generate the Javadoc in $(DOC_DIR)/index.html"
+	@echo "  make report       Compile the LaTeX report into $(REPORT_PDF) (needs pdflatex)"
 	@echo "  make zip          Build the submission archive $(BUILD_DIR)/$(ZIP_NAME).zip"
 	@echo "  make deps         Download JUnit and JaCoCo into $(LIB_DIR)/"
 	@echo "  make clean        Delete $(BUILD_DIR)/"
@@ -120,12 +127,34 @@ javadoc:
 	$(JAVADOC) -quiet -package -author $(DOC_TAGS) -d $(DOC_DIR) $(SOURCES)
 	@echo "Javadoc: $(DOC_DIR)/index.html"
 
-# Report (README), code, tests, Makefile and the generated Javadoc, ready to submit.
+# ---------------------------------------------------------------- report
+
+# Run pdflatex three times so the table of contents and references settle.
+report: $(REPORT_PDF)
+
+$(REPORT_PDF): $(REPORT_DIR)/relatorio.tex
+	@mkdir -p $(REPORT_OUT)
+	@for pass in 1 2 3; do \
+		echo "pdflatex (pass $$pass)"; \
+		(cd $(REPORT_DIR) && $(PDFLATEX) -interaction=nonstopmode -halt-on-error -file-line-error \
+			-output-directory=$(CURDIR)/$(REPORT_OUT) relatorio.tex > /dev/null) \
+			|| { grep -A5 -E '^(/|\.).*:[0-9]+:|^!' $(REPORT_OUT)/relatorio.log | head -40; exit 1; }; \
+	done
+	cp $(REPORT_OUT)/relatorio.pdf $@
+	@echo "Report: $@"
+
+# ---------------------------------------------------------------- submission
+
+# Report (PDF and LaTeX source), README, code, tests, Makefile and the generated Javadoc.
 zip: javadoc
 	@rm -f $(BUILD_DIR)/$(ZIP_NAME).zip
 	@rm -rf $(BUILD_DIR)/$(ZIP_NAME)
 	@mkdir -p $(BUILD_DIR)/$(ZIP_NAME)
 	cp -r README.md Makefile $(SRC_DIR) $(TEST_DIR) $(BUILD_DIR)/$(ZIP_NAME)/
+	mkdir -p $(BUILD_DIR)/$(ZIP_NAME)/docs
+	cp -r $(REPORT_DIR) $(BUILD_DIR)/$(ZIP_NAME)/docs/
+	if [ -f $(REPORT_PDF) ]; then cp $(REPORT_PDF) $(BUILD_DIR)/$(ZIP_NAME)/docs/; \
+	else echo "Warning: $(REPORT_PDF) not found; run make report first."; fi
 	cp -r $(DOC_DIR) $(BUILD_DIR)/$(ZIP_NAME)/javadoc
 	cd $(BUILD_DIR) && zip -qr $(ZIP_NAME).zip $(ZIP_NAME)
 	@rm -rf $(BUILD_DIR)/$(ZIP_NAME)

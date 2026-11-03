@@ -5,3 +5,11 @@ build/
 lib/
 
 .vscode/
+# LaTeX auxiliary files
+docs/relatorio/*.aux
+docs/relatorio/*.log
+docs/relatorio/*.out
+docs/relatorio/*.toc
+docs/relatorio/*.fls
+docs/relatorio/*.fdb_latexmk
+docs/relatorio/relatorio.pdf

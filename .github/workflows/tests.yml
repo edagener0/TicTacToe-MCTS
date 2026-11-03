@@ -44,3 +44,25 @@ jobs:
           name: coverage-report
           path: build/coverage
           if-no-files-found: ignore
+
+  report:
+    name: Compilar o relatório LaTeX
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Obter o código
+        uses: actions/checkout@v7
+
+      - name: Compilar docs/relatorio/relatorio.tex
+        uses: xu-cheng/latex-action@v4
+        with:
+          root_file: relatorio.tex
+          working_directory: docs/relatorio
+          latexmk_use_lualatex: false
+
+      - name: Publicar o PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio
+          path: docs/relatorio/relatorio.pdf
