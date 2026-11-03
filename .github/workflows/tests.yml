@@ -14,16 +14,16 @@ jobs:
 
     steps:
       - name: Obter o código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar o JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Cache das dependências (JUnit e JaCoCo)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: lib
           key: deps-${{ hashFiles('Makefile') }}
@@ -39,7 +39,7 @@ jobs:
 
       - name: Publicar o relatório de cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: build/coverage
