@@ -8,8 +8,8 @@ import java.util.Random;
  * Starting from a tree that only has the current position, MCTS repeats four phases until the time
  * limit runs out:
  * <ol>
- * <li><b>Selection</b>: descend from the root with the {@link UCT} tree policy until reaching a
- * leaf;</li>
+ * <li><b>Selection</b>: descend from the root with the tree policy (by default {@link UCT}) until
+ * reaching a leaf;</li>
  * <li><b>Expansion</b>: if the leaf is not terminal, attach all its successors;</li>
  * <li><b>Simulation</b>: for each new successor, play random moves until the game ends (for a
  * terminal leaf, its known result is used instead);</li>
@@ -44,6 +44,9 @@ public class MonteCarloTreeSearch implements IAgent
     /** Source of randomness of the simulations. */
     private final Random random;
 
+    /** The rule used in the selection phase. */
+    private final TreePolicy treePolicy;
+
     /**
      * Creates an MCTS agent with the default exploration constant ({@link UCT#DEFAULT_EXPLORATION})
      * and an unseeded source of randomness.
@@ -59,7 +62,8 @@ public class MonteCarloTreeSearch implements IAgent
     }
 
     /**
-     * Creates an MCTS agent.
+     * Creates an MCTS agent that uses the UCT tree policy
+     * ({@link UCT#findBestNodeWithUCT(Node, ID, double)}).
      *
      * @pre {@code timeLimitMillis > 0}, {@code explorationConstant >= 0} and
      *      {@code random != null}.
@@ -72,6 +76,31 @@ public class MonteCarloTreeSearch implements IAgent
      */
     public MonteCarloTreeSearch(long timeLimitMillis, double explorationConstant, Random random)
     {
+        this(timeLimitMillis, explorationConstant, random, UCT::findBestNodeWithUCT);
+    }
+
+    /**
+     * Creates an MCTS agent with the given tree policy. Everything else in the search is the same,
+     * so different policies can be compared fairly.
+     *
+     * @pre {@code timeLimitMillis > 0}, {@code explorationConstant >= 0}, {@code random != null}
+     *      and {@code treePolicy != null}.
+     * @post the agent searches for {@code timeLimitMillis} milliseconds per move, uses
+     *       {@code explorationConstant} as {@code c}, {@code random} in the simulations and
+     *       {@code treePolicy} in the selection phase.
+     * @param timeLimitMillis the time budget of each search, in milliseconds
+     * @param explorationConstant the exploration constant {@code c}
+     * @param random the source of randomness of the simulations
+     * @param treePolicy the rule used in the selection phase
+     * @throws IllegalArgumentException if any precondition does not hold
+     */
+    public MonteCarloTreeSearch(long timeLimitMillis, double explorationConstant, Random random,
+            TreePolicy treePolicy)
+    {
+        if (treePolicy == null)
+        {
+            throw new IllegalArgumentException("Tree policy can't be null.");
+        }
         if (timeLimitMillis <= 0)
         {
             throw new IllegalArgumentException("Time limit must be positive.");
@@ -87,6 +116,7 @@ public class MonteCarloTreeSearch implements IAgent
         this.timeLimitMillis = timeLimitMillis;
         this.explorationConstant = explorationConstant;
         this.random = random;
+        this.treePolicy = treePolicy;
     }
 
     /**
@@ -156,8 +186,8 @@ public class MonteCarloTreeSearch implements IAgent
     }
 
     /**
-     * Selection: descends from the root, choosing at each node the child given by the UCT tree
-     * policy, until it reaches a node without children.
+     * Selection: descends from the root, choosing at each node the child given by the tree policy
+     * (UCT by default), until it reaches a node without children.
      *
      * @pre {@code root != null}.
      * @post the tree is unchanged; the result is a leaf of the tree.
@@ -170,7 +200,7 @@ public class MonteCarloTreeSearch implements IAgent
         Node node = root;
         while (!node.isLeaf())
         {
-            node = UCT.findBestNodeWithUCT(node, maxPlayer, explorationConstant);
+            node = treePolicy.select(node, maxPlayer, explorationConstant);
         }
         return node;
     }

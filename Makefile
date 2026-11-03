@@ -47,7 +47,7 @@ REPORT_DIR := docs/relatorio
 REPORT_OUT := $(BUILD_DIR)/report
 REPORT_PDF := docs/relatorio.pdf
 
-.PHONY: all help compile play run experiment test coverage javadoc report zip deps clean distclean
+.PHONY: all help compile play run experiment analysis test coverage javadoc report zip deps clean distclean
 
 all: compile
 
@@ -56,6 +56,7 @@ help:
 	@echo "  make compile      Compile the sources into $(CLASSES_DIR)"
 	@echo "  make play         Play against MCTS in the console (TIME=$(TIME) ms per move)"
 	@echo "  make experiment   Run MCTS vs random and MCTS vs MCTS (GAMES=$(GAMES), EXP_TIME=$(EXP_TIME) ms)"
+	@echo "  make analysis     Run every experiment of the report (a few minutes); tables in $(BUILD_DIR)/analysis.md"
 	@echo "  make test         Compile and run the JUnit test suite"
 	@echo "  make coverage     Run the tests with JaCoCo; report in $(COVERAGE_DIR)/index.html"
 	@echo "  make javadoc      Generate the Javadoc in $(DOC_DIR)/index.html"
@@ -79,6 +80,11 @@ play run: compile
 
 experiment: compile
 	$(JAVA) -cp $(CLASSES_DIR) Experiment $(GAMES) $(EXP_TIME)
+
+# Every experiment of the report's analysis, as Markdown tables (ANALYSIS_ARGS=quick for a fast run).
+ANALYSIS_ARGS ?=
+analysis: compile
+	$(JAVA) -cp $(CLASSES_DIR) Analysis $(ANALYSIS_ARGS) | tee $(BUILD_DIR)/analysis.md
 
 # ---------------------------------------------------------------- dependencies
 

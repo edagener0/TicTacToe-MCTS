@@ -94,7 +94,7 @@
   \vspace{0.5cm}
   \begin{tabular}{ll}
     Martim Neves     & a86010 \\
-    Beatriz Alexadre & a88506 \\
+    Beatriz Alexandre & a88506 \\
     Mariana Afonso   & a61845 \\
   \end{tabular}
   \vfill
@@ -115,7 +115,7 @@
   \textbf{Problema}    & Problema 3 --- MCTS (opção i: Jogo do Galo) \\
   \textbf{Grupo}       & PL1-G08 \\
   \textbf{Elementos}   & Martim Neves (a86010) \\
-                       & Beatriz Alexadre (a88506) \\
+                       & Beatriz Alexandre (a88506) \\
                        & Mariana Afonso (a61845) \\
   \textbf{Repositório} & \url{https://github.com/edagener0/TicTacToe-MCTS} \\
   \bottomrule
@@ -360,7 +360,7 @@ altera a posição que recebe: os sucessores são sempre posições novas.
 
 Os testes foram escritos com \textbf{JUnit~6} (Jupiter) e estão na pasta
 \code{test/}, com uma classe de teste por classe do projeto. No total há
-\textbf{189 testes} (os testes parametrizados e repetidos contam
+\textbf{218 testes} (os testes parametrizados e repetidos contam
 individualmente), e todos passam. Correm também automaticamente no
 \textbf{GitHub Actions} em cada \emph{pull request} e em cada \emph{commit} na
 ramificação principal.
@@ -388,8 +388,9 @@ ramificação principal.
   ($c=0$, $t=1$); argumentos inválidos (incluindo NaN); não visitados
   primeiro; MAX maximiza e MIN minimiza; o MIN explora filhos pouco visitados
   (e minimizar~\eqref{eq:ucb} não o faria); empates. \\
-\cls{MonteCarloTreeSearchTest} & 36 &
-  Validação dos argumentos; recompensas para o MAX; forma da árvore; as visitas
+\cls{MonteCarloTreeSearchTest} & 38 &
+  Validação dos argumentos (incluindo a política de árvore); a política dada
+  é a usada na seleção; recompensas para o MAX; forma da árvore; as visitas
   batem certo em toda a árvore e nenhum nó fica por visitar; $0\le w\le n$;
   nós terminais; a posição recebida nunca é alterada; limite de tempo; jogada
   única. \textbf{Tática}: vitória imediata, preferir ganhar a bloquear,
@@ -399,9 +400,18 @@ ramificação principal.
 \cls{XAgentTest} & 27 &
   Jogada sempre legal; todas as casas alcançáveis; a mesma semente repete as
   jogadas; tabuleiro inalterado; validação dos argumentos. \\
+\cls{AnalysisTest} & 15 &
+  Intervalo de Wilson (valores conhecidos e argumentos inválidos); medição da
+  precisão; a variante da regra do MIN (não visitados primeiro, maximiza no
+  MAX, minimiza o UCB1 no MIN, empates); todas as experiências correm no modo
+  rápido e produzem as tabelas esperadas. \\
 \cls{StateTest} & 13 &
   Valores iniciais; delegação na posição; contagem de visitas; limites das
   recompensas (incluindo NaN e infinito). \\
+\cls{MinimaxTest} & 12 &
+  Valor do tabuleiro vazio (empate); jogos terminados; vitória imediata; garfo;
+  memorização; jogadas ótimas das aberturas; \textbf{4\,520 posições não
+  terminais e 3\,191 críticas}; argumentos inválidos. \\
 \cls{ConsoleTest} & 11 &
   Vitória do X, do O e empate; entradas inválidas rejeitadas e pedidas de novo;
   fim da entrada; vários jogos seguidos a partir de uma só entrada. \\
@@ -413,7 +423,7 @@ ramificação principal.
   tabela de resultados. \\
 \cls{TreeTest} & 2 & Raiz nula rejeitada; a raiz é guardada. \\
 \midrule
-\textbf{Total} & \textbf{189} & \\
+\textbf{Total} & \textbf{218} & \\
 \bottomrule
 \end{longtable}
 }
@@ -447,6 +457,8 @@ isso não aparecem.
 \cls{XAgent}               & 100\% & 100\% & 100\% \\
 \cls{Console}              & 100\% & 100\% & 100\% \\
 \cls{Experiment}           & 100\% & 100\% & 100\% \\
+\cls{Minimax}              & 100\% & 100\% & 100\% \\
+\cls{Analysis}             & 100\% & 100\% & 100\% \\
 \cls{ID}                   & 100\% & ---   & 100\% \\
 \bottomrule
 \end{tabular}
@@ -483,6 +495,12 @@ resolve.
   Um agente é uma estratégia para escolher jogadas. A consola e as experiências
   só conhecem a interface, por isso trocar o agente aleatório pelo MCTS (ou
   pôr dois MCTS a jogar entre si) não exige alterar mais nenhuma classe. \\
+\textbf{Strategy} &
+  \cls{TreePolicy}, recebida pelo \cls{MonteCarloTreeSearch} &
+  A regra de seleção é uma estratégia separada do resto da procura. Por
+  omissão é o UCT do enunciado (\code{UCT::findBestNodeWithUCT}); a análise
+  passa outra regra para a comparar com exatamente a mesma procura
+  (Secção~\ref{sec:ablacao}). \\
 \textbf{Inversão de dependências} (programar para interfaces) &
   \cls{Ilayout} &
   O MCTS depende apenas da abstração do jogo (de quem é a vez, se acabou, quem
@@ -511,15 +529,20 @@ resolve.
   \cls{Board} decide se há vencedor; o \cls{State} guarda e atualiza as
   estatísticas $n$ e $w$; o \cls{Node} conhece o filho com mais visitas. \\
 \textbf{Classe utilitária} &
-  \cls{UCT}, \cls{Experiment} &
+  \cls{UCT}, \cls{Experiment}, \cls{Analysis} &
   A política de árvore são funções puras, sem estado (construtor privado e
   métodos estáticos). Por isso é fácil testá-las isoladamente com os valores da
   Fig.~2. \\
 \textbf{Injeção de dependências} &
   construtores de \cls{MonteCarloTreeSearch}, \cls{XAgent} e \cls{Console} &
-  O gerador aleatório, o leitor da entrada e o agente adversário são passados
-  no construtor. Nos testes usam-se sementes fixas, entradas simuladas e
+  O gerador aleatório, a política de árvore, o leitor da entrada e o agente
+  adversário são passados no construtor. Nos testes usam-se sementes fixas, entradas simuladas e
   agentes com jogadas pré-definidas, o que torna os testes reprodutíveis. \\
+\textbf{Memoization} &
+  \cls{Minimax} &
+  O valor de cada posição é guardado da primeira vez que é calculado. Como a
+  mesma posição é alcançada por muitas ordens de jogadas, cada uma das
+  5\,478 posições legais é avaliada uma só vez. \\
 \textbf{Design by Contract} &
   todas as classes &
   Cada método documenta as pré-condições (\code{@pre}) e pós-condições
@@ -537,6 +560,10 @@ resolve.
     e as suas estatísticas ($n$, $w$); o \cls{Node} guarda o lugar desse
     estado na árvore (pai e filhos); a \cls{Tree} guarda a raiz; o \cls{UCT} é a
     regra de seleção; o \cls{MonteCarloTreeSearch} coordena as quatro fases.
+  \item \textbf{A análise faz parte do projeto.} As classes \cls{Minimax}
+    (referência exata) e \cls{Analysis} (todas as experiências da
+    Secção~\ref{sec:resultados}) permitem reproduzir os resultados com
+    \code{make analysis}, e também estão testadas.
   \item \textbf{A interface do jogo inclui \code{getLastMove()}.} O MCTS precisa
     de saber que jogada deu origem a cada filho da raiz; como a posição se
     lembra da última jogada, não é preciso nenhum mapeamento extra.
@@ -577,7 +604,8 @@ resolve.
 O código está na pasta \code{src/} do arquivo entregue e não usa pacotes. A
 Tabela~\ref{tab:classes} resume as classes. O projeto inclui um
 \code{Makefile} (Tabela~\ref{tab:make}) que compila, corre os testes, mede a
-cobertura, gera o Javadoc e este relatório, e prepara o arquivo de entrega.
+cobertura, repete as experiências, gera o Javadoc e este relatório, e prepara o
+arquivo de entrega.
 
 \begin{table}
 \centering
@@ -595,12 +623,16 @@ cobertura, gera o Javadoc e este relatório, e prepara o arquivo de entrega.
 \cls{IAgent} & Contrato dos agentes: dada uma posição, devolve uma jogada. \\
 \cls{XAgent} & Agente aleatório (adversário de referência). \\
 \cls{MonteCarloTreeSearch} & O agente MCTS. \\
-\cls{UCT} & Política de árvore (limites superior e inferior, seleção). \\
+\cls{TreePolicy} & Interface da regra de seleção usada pelo MCTS. \\
+\cls{UCT} & Política de árvore do enunciado (limites superior e inferior,
+  seleção). \\
 \cls{Tree} & Árvore de procura (guarda a raiz). \\
 \cls{Node} & Nó da árvore: estado, pai e filhos. \\
 \cls{State} & Posição e estatísticas ($n$, $w$). \\
 \cls{Console} & Humano (X) contra o MCTS (O) no terminal. \\
-\cls{Experiment} & Jogos entre agentes para os resultados. \\
+\cls{Experiment} & Jogos entre agentes. \\
+\cls{Minimax} & Valor exato e jogadas ótimas de cada posição (referência). \\
+\cls{Analysis} & Todas as experiências da Secção~\ref{sec:resultados}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -617,6 +649,7 @@ cobertura, gera o Javadoc e este relatório, e prepara o arquivo de entrega.
 \code{make test}       & compilar e correr os testes unitários \\
 \code{make coverage}   & testes com relatório de cobertura (JaCoCo) \\
 \code{make experiment} & jogos MCTS vs aleatório e MCTS vs MCTS \\
+\code{make analysis}   & todas as experiências da Secção~\ref{sec:resultados} \\
 \code{make javadoc}    & gerar o Javadoc \\
 \code{make report}     & compilar este relatório \\
 \code{make zip}        & preparar o arquivo de entrega \\
@@ -691,10 +724,12 @@ correspondentes.
   + \underline{WIN, DRAW, LOSS : double}\\
   - timeLimitMillis : long\\
   - explorationConstant : double\\
-  - random : Random
+  - random : Random\\
+  - treePolicy : TreePolicy
   \nodepart{three}
   + MonteCarloTreeSearch(timeLimitMillis)\\
   + MonteCarloTreeSearch(timeLimitMillis, c, random)\\
+  + MonteCarloTreeSearch(timeLimitMillis, c, random, treePolicy)\\
   + play(layout) : int\\
   + search(layout) : Tree\\
   - selectPromisingNode(root, max) : Node\\
@@ -742,6 +777,29 @@ correspondentes.
   + \underline{main(args) : void}
 };
 
+\node[umlclass, below=of experiment.south west, anchor=north west] (analysis) {
+  \textbf{Analysis} \textit{\{final\}}
+  \nodepart{two}
+  \textasciitilde{} \underline{FULL, QUICK : Config}
+  \nodepart{three}
+  \textasciitilde{} \underline{run(config, out) : void}\\
+  \textasciitilde{} \underline{accuracy(minimax, layout, agents, trials) : double}\\
+  \textasciitilde{} \underline{minimizeUpperBound(node, max, c) : Node}\\
+  \textasciitilde{} \underline{wilson(successes, n) : String}\\
+  + \underline{main(args) : void}
+};
+
+\node[umlclass] (minimax) at (id |- analysis) {
+  \textbf{Minimax} \textit{\{final\}}
+  \nodepart{two}
+  - values : Map<Ilayout, Integer>
+  \nodepart{three}
+  + value(layout) : int\\
+  + optimalMoves(layout) : Set<Integer>\\
+  + isCritical(layout) : boolean\\
+  + \underline{reachablePositions(start) : List<Ilayout>}
+};
+
 % ---------------- coluna 3: árvore de procura
 \node[umlclass, anchor=north west] (tree) at ($(mcts.north east)+(2.4,0)$) {
   \textbf{Tree}
@@ -752,7 +810,14 @@ correspondentes.
   + getRoot() : Node
 };
 
-\node[umlclass, anchor=north west] (uct) at (tree.north west |- xagent.north) {
+\node[umlclass, anchor=north west] (treepolicy) at (tree.north west |- xagent.north) {
+  \textit{\guillemotleft interface\guillemotright}\\\textbf{TreePolicy}
+  \nodepart{two}
+  \nodepart{three}
+  + select(node, max, c) : Node
+};
+
+\node[umlclass, above=1.2cm of treepolicy.north west, anchor=south west] (uct) {
   \textbf{UCT} \textit{\{final\}}
   \nodepart{two}
   + \underline{DEFAULT\_EXPLORATION : double}
@@ -793,15 +858,17 @@ correspondentes.
 };
 
 % ---------------- relações
-% (as associações State -> Ilayout e Experiment -> IAgent/Board ficam
-%  indicadas pelos tipos dos atributos e parâmetros, para não cruzar caixas)
+% (as associações State -> Ilayout, Experiment -> IAgent/Board e
+%  Analysis -> MonteCarloTreeSearch/TreePolicy ficam indicadas pelos tipos dos
+%  atributos e parâmetros, para não cruzar caixas)
 \draw[realizes] (board) -- (ilayout);
 \draw[assoc] (board) -- (id);
 \draw[realizes] (xagent.west) -- (iagent.east);
 \draw[realizes] (mcts.north) -- ++(0,0.7) -| ($(iagent.south)+(0.6,0)$);
 \draw[depends] (mcts.west) -- ++(-1.2,0) |- node[lbl, pos=0.75] {procura} (ilayout.east);
 \draw[depends] (mcts.east) -- node[lbl, above] {constrói} (tree.west);
-\draw[depends] (mcts.north east) -- node[lbl, sloped, above] {seleção} (uct.south west);
+\draw[assoc] (mcts.north east) -- node[lbl, sloped, above] {seleção} (treepolicy.south west);
+\draw[realizes] (treepolicy.north |- uct.south) -- node[lbl, right] {UCT::findBestNodeWithUCT} (treepolicy.north);
 \draw[composes] (tree.south) -- node[lbl, right] {raiz} (tree.south |- node.north);
 \draw[composes] (node.south) -- node[lbl, right] {1} (node.south |- state.north);
 \draw[composes] ($(node.north west)+(0,-0.3)$) -- ++(-0.6,0) -- ++(0,0.8)
@@ -810,6 +877,8 @@ correspondentes.
 \draw[composes] ($(console.west)+(0,-0.3)$) -| (board.south east);
 \draw[assoc] ($(console.west)+(0,0.3)$) -- ++(-0.6,0) |- (iagent.west);
 \draw[depends] (experiment.east) -| ($(mcts.south east)+(-0.5,0)$);
+\draw[depends] ($(analysis.north west)+(0.8,0)$) -- ($(experiment.south west)+(0.8,0)$);
+\draw[depends] (analysis.west) -- (minimax.east);
 
 \end{tikzpicture}
 \end{adjustbox}
@@ -823,21 +892,32 @@ cheio: associação; com losango: composição. Membros sublinhados são estáti
 \section{Resultados, análise e discussão}
 \label{sec:resultados}
 
-\subsection{Metodologia}
+\subsection{Metodologia e reprodutibilidade}
 
-As experiências foram feitas num portátil com Intel Core Ultra 9 285H e
-OpenJDK 25, com $c=\sqrt2$ salvo indicação em contrário. Antes de cada
-experiência a máquina virtual Java foi aquecida com algumas procuras, para que
-os tempos não incluam a compilação JIT. O agente aleatório escolhe uma casa
-vazia com probabilidade uniforme. Para as proporções apresenta-se o intervalo
-de confiança a 95\% de Wilson.
+Todas as experiências desta secção são feitas pela classe \cls{Analysis} e
+podem ser repetidas com
+\begin{center}
+\code{make analysis}
+\end{center}
+que imprime as tabelas em Markdown e as guarda em \code{build/analysis.md}
+(cerca de 3,5 minutos; \code{make analysis ANALYSIS\_ARGS=quick} corre uma
+versão reduzida em menos de um segundo). Os números apresentados foram obtidos
+num portátil com Intel Core Ultra 9 285H e OpenJDK 25, com $c=\sqrt2$ salvo
+indicação em contrário. Antes de medir, a máquina virtual Java é aquecida com
+algumas procuras, para que os tempos não incluam a compilação JIT. Todos os
+geradores aleatórios usam sementes fixas, mas a procura é limitada por tempo,
+por isso os valores exatos variam ligeiramente de execução para execução e de
+máquina para máquina; as conclusões não mudam. Para as proporções apresenta-se
+o intervalo de confiança a 95\% de Wilson.
 
-Como o Jogo do Galo está resolvido, calculou-se também, com minimax exato, o
-valor de cada uma das $4\,520$ posições não terminais e o conjunto de
-\textbf{jogadas ótimas} de cada uma (as que mantêm o valor da posição). Uma
-posição é \textbf{crítica} se tiver pelo menos uma jogada não ótima; há
-$3\,191$ posições críticas. Isto permite medir diretamente a qualidade das
-decisões do MCTS, e não apenas os resultados dos jogos.
+O agente aleatório (\cls{XAgent}) escolhe uma casa vazia com probabilidade
+uniforme. Como o Jogo do Galo está resolvido, a classe \cls{Minimax} calcula
+o valor exato de cada uma das $4\,520$ posições não terminais e o conjunto das
+suas \textbf{jogadas ótimas} (as que mantêm o valor da posição). Uma posição é
+\textbf{crítica} se tiver pelo menos uma jogada não ótima; há $3\,191$
+posições críticas. Isto permite medir diretamente a qualidade das decisões do
+MCTS, e não apenas os resultados dos jogos. Estes números, e o valor de empate
+do tabuleiro vazio, são também verificados pelos testes unitários.
 
 \subsection{Simulações por jogada}
 
@@ -849,22 +929,23 @@ decisões do MCTS, e não apenas os resultados dos jogos.
 \toprule
 \textbf{Tempo por jogada} & \textbf{Tabuleiro vazio} & \textbf{Após 2 jogadas} \\
 \midrule
-1\,ms    & 314       & 1\,498 \\
-2\,ms    & 660       & 4\,033 \\
-5\,ms    & 1\,960    & 14\,579 \\
-10\,ms   & 5\,302    & 30\,165 \\
-50\,ms   & 34\,838   & 113\,519 \\
-100\,ms  & 74\,730   & 200\,628 \\
-1000\,ms & 1\,152\,325 & 2\,103\,470 \\
+1\,ms    & 229         & 1\,003 \\
+2\,ms    & 789         & 4\,900 \\
+5\,ms    & 1\,999      & 15\,154 \\
+10\,ms   & 3\,806      & 23\,144 \\
+50\,ms   & 35\,326     & 114\,543 \\
+100\,ms  & 83\,018     & 242\,728 \\
+1000\,ms & 1\,172\,639 & 2\,150\,898 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 O número de simulações cresce aproximadamente de forma linear com o tempo
-(Tabela~\ref{tab:simulacoes}). Após duas jogadas há 3 a 5 vezes mais
-simulações no mesmo tempo, porque cada simulação é mais curta e a árvore tem
-menos ramos. Isto significa que \textbf{as decisões mais difíceis, no início do
-jogo, são também as que dispõem de menos simulações}.
+(Tabela~\ref{tab:simulacoes}); nos orçamentos muito curtos a medição é mais
+irregular, porque o relógio tem resolução de 1\,ms. Após duas jogadas há 2 a 6
+vezes mais simulações no mesmo tempo, porque cada simulação é mais curta e a
+árvore tem menos ramos. Isto significa que \textbf{as decisões mais difíceis, no
+início do jogo, são também as que dispõem de menos simulações}.
 
 \subsection{Resultados dos jogos}
 
@@ -879,30 +960,29 @@ empates) e proporção do resultado relevante com IC a 95\%.}
 \midrule
 \multirow{3}{*}{1\,ms}
   & MCTS (X) vs Aleatório (O) & 197 / 0 / 3  & vitórias do MCTS: 98.5\% [95.7, 99.5] \\
-  & Aleatório (X) vs MCTS (O) & 2 / 174 / 24 & vitórias do MCTS: 87.0\% [81.6, 91.0] \\
+  & Aleatório (X) vs MCTS (O) & 4 / 172 / 24 & vitórias do MCTS: 86.0\% [80.5, 90.1] \\
   & MCTS (X) vs MCTS (O)      & 35 / 0 / 165 & empates: 82.5\% [76.6, 87.1] \\
 \midrule
 \multirow{3}{*}{10\,ms}
   & MCTS (X) vs Aleatório (O) & 199 / 0 / 1  & vitórias do MCTS: 99.5\% [97.2, 99.9] \\
-  & Aleatório (X) vs MCTS (O) & 0 / 181 / 19 & vitórias do MCTS: 90.5\% [85.6, 93.8] \\
+  & Aleatório (X) vs MCTS (O) & 0 / 186 / 14 & vitórias do MCTS: 93.0\% [88.6, 95.8] \\
   & MCTS (X) vs MCTS (O)      & 0 / 0 / 200  & empates: 100\% [98.1, 100] \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Com 10\,ms por jogada (cerca de 5\,000 simulações no tabuleiro vazio) o MCTS
-\textbf{não perdeu nenhum dos 400 jogos} contra o agente aleatório e
-\textbf{empatou todos os 200 jogos} contra si próprio
-(Tabela~\ref{tab:jogos}). Como dois jogadores perfeitos empatam sempre, isto é
-consistente com um jogo ótimo; o intervalo de confiança indica que a
-probabilidade de não empatar, se existir, é inferior a 2\%.
+Com 10\,ms por jogada (cerca de 4\,000 simulações no tabuleiro vazio) o MCTS
+\textbf{não perdeu nenhum dos 400 jogos} contra o agente aleatório (taxa de
+derrotas inferior a 1\% com 95\% de confiança) e \textbf{empatou todos os 200
+jogos} contra si próprio (Tabela~\ref{tab:jogos}). Como dois jogadores
+perfeitos empatam sempre, isto é consistente com um jogo ótimo.
 
-Com 1\,ms o agente é claramente mais fraco: perdeu 2 jogos como O contra o
-agente aleatório e, contra si próprio, o X ganhou 35 vezes (17.5\%). Os empates
-contra o agente aleatório não são, em geral, erros: o jogador aleatório às vezes
-defende por acaso, e o Jogo do Galo não tem vitória forçada. Como O, o MCTS
-ganha menos (87--91\% contra 98--100\% como X), porque o X joga primeiro e tem a
-iniciativa.
+Com 1\,ms o agente é claramente mais fraco: perdeu 4 jogos como O contra o
+agente aleatório (2.0\%, IC [0.8, 5.0]) e, contra si próprio, o X ganhou 35
+vezes (17.5\%). Os empates contra o agente aleatório não são, em geral, erros:
+o jogador aleatório às vezes defende por acaso, e o Jogo do Galo não tem
+vitória forçada. Como O, o MCTS ganha menos (86--93\% contra 98.5--99.5\% como
+X), porque o X joga primeiro e tem a iniciativa.
 
 \subsection{Qualidade das decisões em comparação com o minimax}
 
@@ -921,22 +1001,20 @@ por número de casas vazias (entre parênteses, o número de posições).}
 \textbf{5 (640)} & \textbf{4 (768)} & \textbf{3 (1032)} & \textbf{2 (496)} &
 \textbf{Total} \\
 \midrule
-1\,ms  & 88.9\%  & 95.0\%  & 100\% & 100\% & 100\% & 100\% & 100\% & 99.9\% \\
-2\,ms  & 55.6\%  & 85.0\%  & 100\% & 100\% & 100\% & 100\% & 100\% & 99.6\% \\
+1\,ms  & 66.7\%  & 78.3\%  & 100\% & 100\% & 100\% & 100\% & 100\% & 99.5\% \\
+2\,ms  & 100\%   & 100\%   & 100\% & 100\% & 100\% & 100\% & 100\% & 100\% \\
 5\,ms  & 100\%   & 100\%   & 100\% & 100\% & 100\% & 100\% & 100\% & 100\% \\
 10\,ms & 100\%   & 100\%   & 100\% & 100\% & 100\% & 100\% & 100\% & 100\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-A partir de 5\,ms, o MCTS escolhe uma jogada ótima em \textbf{todas as
-$3\,191$ posições críticas}. Com menos tempo, todos os erros acontecem nas
-posições com 7 ou 8 casas vazias, ou seja, nas respostas às primeiras
-jogadas. A partir de 6 casas vazias o MCTS acerta sempre, mesmo com 1\,ms. As
-diferenças entre 1 e 2\,ms nas colunas de 8 e 7 casas vazias resultam do
-pequeno número de posições (9 e 60) e de se ter feito uma única decisão por
-posição. Para as estimar melhor, a Tabela~\ref{tab:aberturas} repete 200 vezes
-as decisões mais difíceis.
+A partir de 2\,ms, o MCTS escolheu uma jogada ótima em \textbf{todas as
+$3\,191$ posições críticas}. Com 1\,ms, todos os erros acontecem nas posições
+com 7 ou 8 casas vazias, ou seja, nas respostas às primeiras jogadas; a partir
+de 6 casas vazias acerta sempre. Como só há 9 e 60 posições nessas colunas, e
+se fez uma única decisão por posição, a Tabela~\ref{tab:aberturas} repete 200
+vezes as decisões mais difíceis.
 
 \begin{table}
 \centering
@@ -946,35 +1024,59 @@ as decisões mais difíceis.
 \toprule
 \textbf{Jogadas feitas} & \textbf{Respostas ótimas} & \textbf{1\,ms} & \textbf{2\,ms} & \textbf{5\,ms} & \textbf{10\,ms} \\
 \midrule
-X no canto (0)         & centro (4)          & 73.5\% & 89.0\% & 98.5\%  & 100\% \\
-X numa aresta (1)      & 0, 2, 4, 7          & 76.5\% & 90.0\% & 97.0\%  & 100\% \\
-X no centro (4)        & cantos (0, 2, 6, 8) & 89.0\% & 97.0\% & 100\%   & 100\% \\
-X 0, O 4, X 8          & arestas (1, 3, 5, 7)& 99.5\% & 100\%  & 100\%   & 100\% \\
+X no canto (0)         & centro (4)          & 60.0\% & 95.5\% & 100\% & 100\% \\
+X numa aresta (1)      & 0, 2, 4, 7          & 78.5\% & 93.0\% & 100\% & 100\% \\
+X no centro (4)        & cantos (0, 2, 6, 8) & 89.0\% & 97.0\% & 100\% & 100\% \\
+X 0, O 4, X 8          & arestas (1, 3, 5, 7)& 100\%  & 100\%  & 100\% & 100\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 A resposta a um canto é a decisão mais difícil: só o centro empata, e o erro só
-é castigado várias jogadas depois, por um garfo. Com 1\,ms, o MCTS acerta
-apenas em 73.5\% dos casos; com 10\,ms acerta sempre. Isto explica as derrotas
-do O na Tabela~\ref{tab:jogos}: os erros vêm das aberturas, onde uma má jogada
-só perde vários lances mais tarde, e não da tática imediata. De facto, em seis
-posições táticas com consequências imediatas (ganhar já, preferir ganhar a
-bloquear, bloquear como X e como O, criar um garfo e defender a armadilha dos
-cantos opostos), o MCTS acertou em 100\% de 100 ensaios em todos os tempos
-entre 1 e 50\,ms (com uma única exceção, 99\% no garfo com 2\,ms).
+é castigado várias jogadas depois, por um garfo. Com 1\,ms o MCTS acerta apenas
+em 60\% dos casos; com 5\,ms acerta sempre. Isto explica as derrotas do O na
+Tabela~\ref{tab:jogos}: os erros vêm das aberturas, onde uma má jogada só perde
+vários lances mais tarde, e não da tática imediata.
+
+\subsection{Posições táticas}
+
+\begin{table}
+\centering
+\caption{Precisão em seis posições táticas (100 decisões por posição e tempo).
+As jogadas ótimas são calculadas pelo minimax.}
+\label{tab:taticas}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Posição (jogadas feitas)} & \textbf{Ótimas} & \textbf{1\,ms} & \textbf{2\,ms} & \textbf{5\,ms} & \textbf{10\,ms} & \textbf{50\,ms} \\
+\midrule
+X ganha já (0, 3, 1, 4)               & 2          & 100\% & 99\%  & 100\% & 100\% & 100\% \\
+O ganha ou bloqueia (0, 3, 1, 4, 8)   & 2, 5       & 100\% & 100\% & 100\% & 100\% & 100\% \\
+O bloqueia (0, 4, 1)                  & 2          & 100\% & 100\% & 100\% & 100\% & 100\% \\
+X bloqueia (0, 4, 7, 2)               & 6          & 100\% & 100\% & 100\% & 100\% & 100\% \\
+X cria um garfo (0, 1, 4, 8)          & 3, 6       & 100\% & 100\% & 100\% & 100\% & 100\% \\
+O defende cantos opostos (0, 4, 8)    & 1, 3, 5, 7 & 100\% & 100\% & 100\% & 100\% & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nas posições táticas, em que as consequências de uma jogada aparecem logo, o
+MCTS acerta praticamente sempre, mesmo com algumas centenas de simulações
+(Tabela~\ref{tab:taticas}); a única falha foi 1 em 100 com 2\,ms. Note-se que,
+segundo o minimax, na segunda posição bloquear em 2 também é ótimo: depois do
+bloqueio, o O continua a ter uma vitória forçada. O critério de ótimo usado é
+manter o valor da posição, e não ganhar no menor número de jogadas.
 
 \subsection{Estatísticas da raiz no tabuleiro vazio}
 
 A Figura~\ref{fig:raiz} mostra, para uma procura de 1\,s a partir do tabuleiro
-vazio (cerca de 1.1 milhões de simulações), a percentagem de visitas de cada
+vazio (cerca de 1.66 milhões de simulações), a percentagem de visitas de cada
 primeira jogada e o seu valor estimado $w/n$ para o X.
 
 \begin{figure}
 \centering
 \begin{tikzpicture}[cell/.style={minimum size=2.4cm, draw, align=center, font=\footnotesize}]
   \foreach \v/\w [count=\i from 0] in
-    {9.2/0.510, 8.4/0.509, 9.3/0.510, 8.5/0.510, 29.7/0.518, 8.5/0.510, 9.1/0.510, 8.2/0.509, 9.3/0.510} {
+    {9.4/0.507, 8.6/0.506, 9.6/0.507, 8.7/0.506, 27.6/0.513, 8.8/0.506, 9.3/0.507, 8.6/0.506, 9.5/0.507} {
     \pgfmathtruncatemacro{\c}{mod(\i,3)}
     \pgfmathtruncatemacro{\r}{div(\i,3)}
     \pgfmathtruncatemacro{\shade}{round(\v*2)}
@@ -987,15 +1089,16 @@ mais visitas.}
 \label{fig:raiz}
 \end{figure}
 
-O MCTS escolhe o \textbf{centro}, com 29.7\% das visitas, contra 8--9\% de cada
-uma das outras casas. Segundo o minimax, todas as primeiras jogadas empatam;
-a preferência pelo centro vem de as simulações aleatórias valorizarem posições
-que dão mais oportunidades de vitória contra jogadas imperfeitas. Os valores
-$w/n$ estão todos próximos de 0.51: um pouco acima de 0.5, que é o valor
-teórico do empate, porque a média inclui ainda simulações aleatórias que
-favorecem o X. Ou seja, os valores $w/n$ são estimativas enviesadas pelas
-simulações aleatórias, mas a \emph{ordem} das visitas converge para jogadas
-ótimas, e é a ordem que decide a jogada.
+O MCTS escolhe o \textbf{centro}, com 27.6\% das visitas, contra 8.6--9.6\% de
+cada uma das outras casas; os cantos são ligeiramente preferidos às arestas.
+Segundo o minimax, todas as primeiras jogadas empatam; a preferência pelo
+centro vem de as simulações aleatórias valorizarem posições que dão mais
+oportunidades de vitória contra jogadas imperfeitas. Os valores $w/n$ estão
+todos próximos de 0.51: um pouco acima de 0.5, que é o valor teórico do empate,
+porque a média inclui ainda simulações aleatórias que favorecem o X. Ou seja,
+os valores $w/n$ são estimativas enviesadas pelas simulações aleatórias, mas a
+\emph{ordem} das visitas converge para jogadas ótimas, e é a ordem que decide a
+jogada.
 
 \subsection{Efeito da constante de exploração}
 \label{sec:c}
@@ -1003,67 +1106,78 @@ simulações aleatórias, mas a \emph{ordem} das visitas converge para jogadas
 \begin{table}
 \centering
 \caption{Efeito da constante $c$ com 2\,ms por jogada: média da precisão nas
-seis posições táticas (100 ensaios cada) e 200 jogos do MCTS como O contra o
+seis posições táticas (100 decisões cada) e 200 jogos do MCTS como O contra o
 agente aleatório.}
 \label{tab:c}
 \begin{tabular}{@{}rrccc@{}}
 \toprule
 $c$ & \textbf{Precisão tática} & \textbf{Vitórias} & \textbf{Derrotas} & \textbf{Empates} \\
 \midrule
-0     & 87.0\%  & 153 & 21 & 26 \\
-0.2   & 100\%   & 183 & 0  & 17 \\
-0.5   & 100\%   & 185 & 0  & 15 \\
-1     & 100\%   & 182 & 1  & 17 \\
-$\sqrt2$ & 100\% & 181 & 0 & 19 \\
-2     & 100\%   & 181 & 1  & 18 \\
-4     & 100\%   & 188 & 0  & 12 \\
+0        & 86.3\%  & 147 & 27 & 26 \\
+0.2      & 100\%   & 185 & 1  & 14 \\
+0.5      & 99.8\%  & 183 & 0  & 17 \\
+1        & 100\%   & 182 & 0  & 18 \\
+$\sqrt2$ & 100\%   & 185 & 1  & 14 \\
+2        & 100\%   & 177 & 0  & 23 \\
+4        & 99.8\%  & 183 & 1  & 16 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Sem exploração ($c=0$) a seleção é gulosa: um filho que teve um mau resultado
 nas primeiras simulações quase nunca volta a ser visitado. O agente perde então
-21 dos 200 jogos contra o agente aleatório e falha 13\% das posições táticas
-(Tabela~\ref{tab:c}). Para qualquer $c$ entre 0.2 e 4 os resultados são
-equivalentes, dentro da variação estatística. Num jogo tão pequeno, basta haver
-\emph{alguma} exploração para todas as jogadas da raiz serem avaliadas; o valor
-exato de $c$ teria mais importância em jogos com mais ramos.
+27 dos 200 jogos contra o agente aleatório (13.5\%, IC [9.4, 18.9]) e falha
+cerca de 14\% das decisões táticas (Tabela~\ref{tab:c}). Para qualquer $c$
+entre 0.2 e 4 os resultados são equivalentes: 0 ou 1 derrota em 200 jogos
+(no máximo 2.8\% com 95\% de confiança) e precisão tática de 99.8--100\%. Num
+jogo tão pequeno basta haver \emph{alguma} exploração para todas as jogadas
+da raiz serem avaliadas; o valor exato de $c$ teria mais importância em jogos
+com mais ramos.
 
 \subsection{A regra do MIN: limite inferior contra UCB1}
 \label{sec:ablacao}
 
 Para medir a importância da regra do enunciado, comparou-se o MCTS com uma
-variante, igual em tudo o resto, em que o MIN \emph{minimiza o UCB1}
-\eqref{eq:ucb} em vez do limite inferior~\eqref{eq:lcb}.
+variante em que o MIN \emph{minimiza o UCB1}~\eqref{eq:ucb} em vez do limite
+inferior~\eqref{eq:lcb}. A variante é passada ao mesmo
+\cls{MonteCarloTreeSearch} como outra \cls{TreePolicy}, por isso tudo o resto
+(expansão, simulação, retropropagação e escolha final) é exatamente igual.
 
 \begin{table}
 \centering
-\caption{Regra correta (MIN minimiza o limite inferior) contra a variante em
-que o MIN minimiza o UCB1.}
+\caption{Precisão tática da regra do enunciado (MIN minimiza o limite inferior)
+e da variante (MIN minimiza o UCB1), com 100 decisões por posição.}
 \label{tab:ablacao}
-\begin{tabular}{@{}lcc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Experiência} & \textbf{Regra correta} & \textbf{Variante (UCB1)} \\
+ & \multicolumn{2}{c}{\textbf{2\,ms}} & \multicolumn{2}{c}{\textbf{10\,ms}} \\
+\textbf{Posição} & \textbf{Enunciado} & \textbf{Variante} & \textbf{Enunciado} & \textbf{Variante} \\
 \midrule
-Precisão tática média, 2\,ms (100 ensaios)    & 100\% & 82.8\% \\
-Precisão tática média, 10\,ms (100 ensaios)   & 100\% & 83.8\% \\
-\quad X bloqueia, 10\,ms                      & 100\% & 53\%   \\
-\quad O defende os cantos opostos, 10\,ms     & 100\% & 67\%   \\
-Como O contra o aleatório, 5\,ms (derrotas em 200) & 0 & 30 \\
+X ganha já               & 100\% & 100\% & 100\% & 100\% \\
+O ganha ou bloqueia      & 100\% & 100\% & 100\% & 100\% \\
+O bloqueia               & 100\% & 100\% & 100\% & 100\% \\
+X bloqueia               & 100\% & 48\%  & 100\% & 48\%  \\
+X cria um garfo          & 100\% & 86\%  & 100\% & 86\%  \\
+O defende cantos opostos & 100\% & 67\%  & 100\% & 66\%  \\
+\midrule
+\textbf{Média}           & 100\% & 83.5\% & 100\% & 83.3\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}
 \centering
-\caption{Jogos entre a regra correta e a variante (100 jogos de cada lado, 5\,ms).}
+\caption{Jogos com 5\,ms por jogada: 200 contra o agente aleatório e 100 de
+cada lado entre as duas regras.}
 \label{tab:ablacao-jogos}
 \begin{tabular}{@{}lccc@{}}
 \toprule
 \textbf{Confronto} & \textbf{Vitórias do X} & \textbf{Vitórias do O} & \textbf{Empates} \\
 \midrule
-Correta (X) vs Variante (O) & 89 & 0  & 11 \\
-Variante (X) vs Correta (O) & 0  & 52 & 48 \\
+Aleatório (X) vs Enunciado (O) & 0  & 187 & 13 \\
+Aleatório (X) vs Variante (O)  & 25 & 164 & 11 \\
+Enunciado (X) vs Variante (O)  & 84 & 0   & 16 \\
+Variante (X) vs Enunciado (O)  & 1  & 49  & 50 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1071,19 +1185,20 @@ Variante (X) vs Correta (O) & 0  & 52 & 48 \\
 A diferença é grande (Tabelas~\ref{tab:ablacao} e~\ref{tab:ablacao-jogos}). Com
 a variante, nos nós MIN as respostas do adversário mais visitadas são sempre as
 preferidas, e as respostas pouco visitadas, que podem ser precisamente as
-ameaças, quase não são exploradas. O agente subestima o adversário: falha
-quase metade das vezes um bloqueio simples, perde 15\% dos jogos contra um
-jogador aleatório e perde a maior parte dos jogos contra a versão correta,
-mesmo jogando primeiro. Mais tempo não resolve o problema (a precisão é igual
-com 2 e 10\,ms), porque o erro está na regra de seleção e não na falta de
-simulações.
+ameaças, quase não são exploradas. O agente subestima o adversário: falha mais
+de metade das vezes um bloqueio simples, perde 12.5\% dos jogos contra um
+jogador aleatório (IC [8.6, 17.8], contra 0 derrotas da regra do enunciado) e
+perde a grande maioria dos jogos contra a versão correta, mesmo jogando
+primeiro. Mais tempo não resolve o problema (a precisão é igual com 2 e
+10\,ms), porque o erro está na regra de seleção e não na falta de simulações.
 
 \subsection{Limitações}
 
 \begin{itemize}
   \item Os resultados dependem da máquina, porque o recurso limitado é o tempo
     e não um número fixo de iterações. Os tempos referidos devem ser lidos
-    através do número de simulações (Tabela~\ref{tab:simulacoes}).
+    através do número de simulações (Tabela~\ref{tab:simulacoes}), e as
+    pequenas diferenças entre execuções de \code{make analysis} devem-se a isso.
   \item A mesma posição alcançada por ordens de jogadas diferentes fica em nós
     diferentes (não há tabela de transposições), por isso as estatísticas não
     são partilhadas entre eles.
@@ -1103,24 +1218,28 @@ simulações.
 \begin{itemize}
   \item O MCTS com a política UCT adaptada a dois jogadores (o MAX maximiza o
     limite superior, o MIN minimiza o limite inferior e os filhos não visitados
-    são escolhidos primeiro) joga o Jogo do Galo de forma ótima com cerca de
-    5\,ms por jogada: escolhe uma jogada ótima em todas as $3\,191$ posições
-    críticas e empata todos os jogos contra si próprio.
+    são escolhidos primeiro) joga o Jogo do Galo de forma ótima com poucos
+    milissegundos por jogada: a partir de 2\,ms escolheu uma jogada ótima em
+    todas as $3\,191$ posições críticas, e com 10\,ms empatou todos os jogos
+    contra si próprio e não perdeu nenhum contra o agente aleatório.
   \item Os erros com orçamentos pequenos concentram-se nas aberturas, onde as
     consequências de uma má jogada só aparecem várias jogadas depois e onde há
     menos simulações por segundo. A tática imediata é resolvida mesmo com
     algumas centenas de simulações.
   \item A regra do enunciado para os nós MIN é essencial: minimizar o UCB1 em
     vez do limite inferior reduz a precisão tática para cerca de 83\% e faz o
-    agente perder contra um jogador aleatório, independentemente do tempo
-    disponível.
+    agente perder 12.5\% dos jogos contra um jogador aleatório,
+    independentemente do tempo disponível.
   \item É necessária alguma exploração ($c>0$), mas neste jogo o valor exato de
     $c$ entre 0.2 e 4 tem pouco efeito.
-  \item Como a procura só depende da interface do jogo, as classes do MCTS
-    servem para qualquer outro jogo de dois jogadores que a implemente.
-  \item Os 189 testes unitários verificam a política de árvore com o exemplo do
-    enunciado, a consistência da árvore de procura, o jogo tático e a força do
-    agente, com 100\% de cobertura de código.
+  \item Como a procura só depende da interface do jogo e a regra de seleção é
+    uma estratégia separada, as classes do MCTS servem para qualquer outro
+    jogo de dois jogadores e permitem comparar políticas de árvore de forma
+    justa.
+  \item A análise é reprodutível (\code{make analysis}), e os 218 testes
+    unitários verificam a política de árvore com o exemplo do enunciado, a
+    consistência da árvore de procura, o minimax de referência, o jogo tático e
+    a força do agente, com 100\% de cobertura de código.
 \end{itemize}
 
 % ==================================================================

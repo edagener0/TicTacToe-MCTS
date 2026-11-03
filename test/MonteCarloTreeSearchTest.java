@@ -65,6 +65,28 @@ class MonteCarloTreeSearchTest
         }
 
         @Test
+        void nullTreePolicyIsRejected()
+        {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new MonteCarloTreeSearch(10, 1.0, new Random(), null));
+        }
+
+        @Test
+        void givenTreePolicyIsUsedInSelection()
+        {
+            int[] calls = {0};
+            TreePolicy counting = (node, max, c) -> {
+                calls[0]++;
+                return UCT.findBestNodeWithUCT(node, max, c);
+            };
+            MonteCarloTreeSearch mcts =
+                    new MonteCarloTreeSearch(QUICK_MILLIS, 1.0, new Random(4), counting);
+            Board board = TestUtils.boardOf(4);
+            assertTrue(board.getAvailableMoves().contains(mcts.play(board)));
+            assertTrue(calls[0] > 0);
+        }
+
+        @Test
         void zeroExplorationIsAllowed()
         {
             MonteCarloTreeSearch greedy = new MonteCarloTreeSearch(QUICK_MILLIS, 0.0, new Random(1));
