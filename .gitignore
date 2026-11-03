@@ -1,0 +1,7 @@
+# Build output (make clean)
+build/
+
+# Downloaded test/coverage jars (make deps)
+lib/
+
+.vscode/
