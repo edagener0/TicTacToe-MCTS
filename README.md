@@ -454,22 +454,6 @@ classDiagram
 11. **O `Random` pode ser injetado** (parâmetro do construtor), para os testes poderem usar uma semente fixa.
 12. **Sem reutilização da árvore entre jogadas.** Cada `play()` constrói uma árvore nova. O Jogo do Galo é suficientemente pequeno para isto não custar nada de visível, e assim o `play()` não tem efeitos secundários.
 
-**Correções ao esqueleto**
-
-13. O `Board.move` usava `y * N + x` para atualizar as jogadas disponíveis. Isso está errado sempre que `N ≠ M`; passou a usar `y * M + x`.
-14. O `Board.move` passou a verificar a **vitória antes do empate**, para que uma vitória na última casa vazia conte como vitória e não como empate.
-15. **A verificação da vitória** (o `/* YOUR CODE HERE */`) conta os símbolos iguais nas 4 direções que passam pela última jogada. Funciona para quaisquer `N`, `M`, `K`.
-16. **O `Board.children()`** (o outro `YOUR CODE HERE`) devolve um tabuleiro clonado por cada casa vazia, por ordem de índice, e uma lista vazia se o jogo tiver acabado.
-17. **Validação das entradas:** um índice fora do tabuleiro lança `IllegalArgumentException` em vez de `ArrayIndexOutOfBoundsException`.
-18. O `Board` é `final`, e o `clone()` usa um construtor de cópia privado (cópia profunda, sem o ramo inalcançável de `CloneNotSupportedException`).
-19. **`Console`:** volta a perguntar quando a entrada é inválida (não é um número, está fora do tabuleiro ou a casa está ocupada); a versão original passava a entrada inválida ao tabuleiro na mesma. Usa também **um só `Scanner` para todos os jogos**: um `Scanner` novo por jogo pode "engolir" entrada que já estava em *buffer* e pertencia ao jogo seguinte. Escreve com `System.out.println` em vez de `IO.println`, para compilar em Java 21 e não só em Java 25. O tempo do agente pode ser indicado na linha de comandos.
-20. Foram removidos restos da primeira versão: o construtor de cópia superficial `Node(Node)` (partilhava a lista de filhos), o `Tree.setRoot` que não era usado e o truque de pôr a pontuação a `Integer.MIN_VALUE`, que a política MAX/MIN torna desnecessário.
-
-**Documentação e infraestrutura**
-
-21. Todas as classes, enumerações, construtores e métodos têm Javadoc com pré-condições (**`@pre`**), pós-condições (**`@post`**) e **`@author Martim Neves`**. O Makefile regista as duas *tags* personalizadas (`-tag pre:a:"Precondition:" -tag post:a:"Postcondition:"`), para aparecerem no HTML gerado.
-22. **Integração contínua:** o GitHub Actions compila o projeto, corre todos os testes com cobertura e gera o Javadoc em cada *pull request* para a `main` e em cada *commit* na `main`.
-
 ---
 
 ## 8. Testes unitários
