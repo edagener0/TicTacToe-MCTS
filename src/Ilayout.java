@@ -4,11 +4,6 @@ interface Ilayout
 {
     int N = 3, M = 3, K = 3;
 
-    enum ID
-    {
-        Blank, X, O
-    }
-
 
 
     /**

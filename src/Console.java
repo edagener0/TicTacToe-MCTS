@@ -42,7 +42,7 @@ public class Console
     {
         int position;
 
-        if (board.getTurn() == Ilayout.ID.X)
+        if (board.getTurn() == ID.X)
         {
             position = getHumanMove();
             // position = XAgent.play(board);
@@ -89,11 +89,11 @@ public class Console
 
     private void printWinner()
     {
-        Ilayout.ID winner = board.getWinner();
+        ID winner = board.getWinner();
 
         IO.println("\n" + board + "\n");
 
-        if (winner == Ilayout.ID.Blank)
+        if (winner == ID.Blank)
         {
             IO.println("It's a draw.");
         }
