@@ -458,7 +458,7 @@ classDiagram
     Ilayout ..> ID
     MonteCarloTreeSearch ..> Tree : constrói
     MonteCarloTreeSearch --> TreePolicy : seleção
-    UCT ..> TreePolicy : UCT::findBestNodeWithUCT
+    UCT ..> TreePolicy : findBestNodeWithUCT
     MonteCarloTreeSearch ..> Ilayout : procura
     Tree *-- "1" Node : raiz
     Node *-- "0..*" Node : filhos
