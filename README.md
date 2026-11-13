@@ -4,7 +4,7 @@
 > **O relatório do trabalho encontra-se em [`docs/relatorio.pdf`](docs/relatorio.pdf).**
 > O código fonte LaTeX está em [`docs/relatorio/relatorio.tex`](docs/relatorio/relatorio.tex) e pode ser recompilado com `make report`.
 
-**Inteligência Artificial 2026/27 — Problema 3: MCTS**
+**Inteligência Artificial 2026/27, Problema 3: MCTS**
 
 Um agente que joga o Jogo do Galo (Tic-Tac-Toe) com **Monte Carlo Tree Search (MCTS)** e a política de árvore **UCT**, escrito em Java.
 
@@ -44,11 +44,11 @@ Um agente que joga o Jogo do Galo (Tic-Tac-Toe) com **Monte Carlo Tree Search (M
 
 | | |
 |---|---|
-| **Problema** | Problema 3 — MCTS (opção i: Jogo do Galo) |
+| **Problema** | Problema 3: MCTS (opção i: Jogo do Galo) |
 | **Grupo** | PL1-G08 |
-| **Elementos** | Martim Neves — a86010 |
-| | Beatriz Alexandre — a88506 |
-| | Mariana Afonso — a61845 |
+| **Elementos** | Martim Neves (a86010) |
+| | Beatriz Alexandre (a88506) |
+| | Mariana Afonso (a61845) |
 
 ---
 
@@ -121,8 +121,8 @@ O algoritmo clássico, o **minimax**, explora a árvore inteira. Em jogos maiore
 
 O MCTS constrói a árvore de procura aos poucos. Cada nó guarda dois contadores:
 
-- `n` — **visitas**: quantas simulações passaram pelo nó;
-- `w` — **vitórias**: a soma das recompensas dessas simulações, contadas do ponto de vista do MAX.
+- `n`, as **visitas**: quantas simulações passaram pelo nó;
+- `w`, as **vitórias**: a soma das recompensas dessas simulações, contadas do ponto de vista do MAX.
 
 Assim, `w / n` estima quão bom é o nó para o MAX.
 
@@ -166,7 +166,7 @@ $$
 - `w_i / n_i` é a recompensa média do filho `i`.
 - `t` é o número de visitas do **pai**, e `n_i` o número de visitas do filho.
 - O termo de exploração cresce devagar com `t` (por causa do logaritmo) e diminui à medida que `n_i` aumenta. Um filho ignorado durante muito tempo acaba por ter um bónus suficientemente grande para voltar a ser experimentado.
-- `c` é a **constante de exploração**. Um `c` maior explora mais, e `c = 0` é puramente guloso. A teoria para recompensas em `[0, 1]` sugere `c = √2`, que é o nosso valor por omissão. A Fig. 2 do enunciado usa `c = 0.2`.
+- `c` é a **constante de exploração**. Um `c` maior explora mais, e `c = 0` é puramente guloso. A teoria para recompensas em `[0, 1]` sugere `c = √2`, que é o nosso valor por omissão. A Fig. 2 do enunciado usa `c = 0,2`.
 
 O valor é uma estimativa *otimista* (um limite superior) do valor real do filho: "pode ser assim tão bom". Escolher o filho mais otimista é uma estratégia com garantias demonstradas para o problema dos *multi-armed bandits*, e o UCT aplica-a em cada nó da árvore. Com iterações suficientes, as escolhas do UCT convergem para a escolha do minimax.
 
@@ -185,7 +185,7 @@ Porquê o limite **inferior** para o MIN, e não simplesmente minimizar o UCB1? 
 
 **Filhos não visitados primeiro:** para um filho com `n = 0`, as duas fórmulas dividem por zero. Qualquer filho que nunca foi visitado é escolhido **antes** de se avaliar qualquer fórmula.
 
-A Fig. 2 do enunciado, reproduzida pelos testes unitários (`c = 0.2`):
+A Fig. 2 do enunciado, reproduzida pelos testes unitários (`c = 0,2`):
 
 ```
                      MAX  v=11 w=5
@@ -204,10 +204,10 @@ Uma simulação acaba num jogo terminado, e o resultado é convertido numa recom
 | Resultado | Recompensa |
 |---|---|
 | O MAX ganha | 1 |
-| Empate | 0.5 |
+| Empate | 0,5 |
 | O MAX perde | 0 |
 
-Isto mantém `w/n` em `[0, 1]`, o intervalo que o UCB1 pressupõe. O empate vale meia vitória, como o enunciado sugere (0 ou 0.5). Isto é importante no Jogo do Galo, onde o empate é o melhor que se consegue contra um adversário perfeito.
+Isto mantém `w/n` em `[0, 1]`, o intervalo que o UCB1 pressupõe. O empate vale meia vitória, como o enunciado sugere (0 ou 0,5). Isto é importante no Jogo do Galo, onde o empate é o melhor que se consegue contra um adversário perfeito.
 
 ### 4.6 Escolha da jogada final
 
@@ -234,6 +234,7 @@ TicTacToe-MCTS/
 │   ├── Board.java                tabuleiro do Jogo do Galo
 │   ├── IAgent.java               "dado um layout, devolve uma jogada"
 │   ├── XAgent.java               agente aleatório
+│   ├── MinimaxAgent.java         jogador perfeito (jogadas ótimas do minimax)
 │   ├── MonteCarloTreeSearch.java o agente MCTS
 │   ├── UCT.java                  política de árvore
 │   ├── Tree.java                 árvore de procura (guarda a raiz)
@@ -253,17 +254,18 @@ O `make` cria `build/` (classes compiladas, Javadoc, cobertura, zip) e `lib/` (o
 
 | Classe | Responsabilidade |
 |---|---|
-| **`Ilayout`** | A única coisa que a procura conhece do jogo: `getTurn()`, `isGameOver()`, `getWinner()`, `getAvailableMoves()`, `getLastMove()` e `children()` (todas as posições a uma jogada de distância). Define também `N`, `M` (tamanho do tabuleiro) e `K` (quantos em linha ganham). |
+| **`Ilayout`** | A única coisa que a procura conhece do jogo: `getTurn()`, `isGameOver()`, `getWinner()`, `getAvailableMoves()`, `getLastMove()`, `children()` (todas as posições a uma jogada de distância) e `clone()` (cópia usada nas simulações). Define também `N`, `M` (tamanho do tabuleiro) e `K` (quantos em linha ganham). |
 | **`Board`** | Implementa `Ilayout` para o Jogo do Galo. O `move()` coloca um símbolo e verifica primeiro a vitória e só depois o empate. A verificação da vitória só olha para as 4 linhas que passam pela última jogada e funciona para quaisquer `N`, `M`, `K`. O `children()` devolve um tabuleiro clonado por cada casa vazia. |
 | **`ID`** | `Blank`, `X`, `O`. Também indica "de quem é a vez" e "quem ganhou" (`Blank` = empate). |
 | **`IAgent`** | `int play(Ilayout)`: o contrato que todos os jogadores implementam. |
 | **`XAgent`** | Agente aleatório: escolhe uma casa vazia com probabilidade uniforme. É o adversário de referência. |
+| **`MinimaxAgent`** | Jogador perfeito: joga ao acaso uma das jogadas ótimas do `Minimax`. É o adversário que mostra se o MCTS joga na perfeição. |
 | **`State`** | Uma posição (`Ilayout`) e as suas estatísticas do MCTS: `visitCount` (`n`) e `winScore` (`w`). |
 | **`Node`** | Um nó da árvore de procura: um `State`, o pai e os filhos. Os filhos só são criados através de `addChild`, por isso as ligações ao pai são sempre consistentes. |
 | **`Tree`** | A árvore de procura; guarda a raiz. |
 | **`TreePolicy`** | Interface da regra de seleção. O `MonteCarloTreeSearch` recebe-a no construtor; por omissão é `UCT::findBestNodeWithUCT`. |
 | **`UCT`** | A política de árvore do enunciado: `upperBound`, `lowerBound` e `findBestNodeWithUCT` (não visitados primeiro, MAX maximiza, MIN minimiza). |
-| **`MonteCarloTreeSearch`** | O agente. O `play()` corre o `search()` durante o tempo disponível e devolve a jogada do filho da raiz com mais visitas. |
+| **`MonteCarloTreeSearch`** | O agente. O `play()` corre o `search()` durante o tempo disponível (ou, com `withSimulationLimit`, até um número de simulações) e devolve a jogada do filho da raiz com mais visitas. |
 | **`Console`** | Humano (X) contra agente (O) no terminal. Rejeita entradas inválidas e volta a perguntar. |
 | **`Experiment`** | Joga muitos jogos entre agentes e mostra uma tabela de resultados. |
 | **`Minimax`** | Minimax exato com memorização: valor de cada posição, jogadas ótimas, posições críticas e todas as posições alcançáveis. É a referência da análise. |
@@ -274,12 +276,12 @@ O `make` cria `build/` (classes compiladas, Javadoc, cobertura, zip) e `lib/` (o
 `MonteCarloTreeSearch.search(layout)`:
 
 1. **Criar a árvore** (`tree ← NODE(state)`). A raiz guarda o layout atual. O MAX é `layout.getTurn()`.
-2. **Repetir até o tempo acabar** (pelo menos uma vez):
-   1. **Seleção** — `selectPromisingNode`: a partir da raiz, chama `UCT.findBestNodeWithUCT` enquanto o nó tiver filhos. Na primeira iteração, a própria raiz é a folha selecionada.
-   2. **Expansão** — se a folha **não for terminal**, liga-lhe todos os sucessores (`expandNode`, que usa `layout.children()`).
-   3. **Simulação** — **para cada sucessor novo**, `simulateRandomPlayout` substitui repetidamente o layout por um elemento aleatório de `children()` até `isGameOver()`, e converte o vencedor numa recompensa para o MAX: 1, 0.5 ou 0. Se a folha selecionada for terminal, não há nada para expandir e usa-se diretamente o seu resultado.
-   4. **Retropropagação** — `backPropagation`: para cada simulação, desde o nó onde começou até à raiz, `n += 1` e `w += recompensa`.
-3. **Escolher** — o `play()` devolve o `getLastMove()` do filho da raiz com mais visitas.
+2. **Repetir até o recurso acabar** (por omissão, o tempo, medido com `System.nanoTime()`; pelo menos uma vez):
+   1. **Seleção** (`selectPromisingNode`): a partir da raiz, chama `UCT.findBestNodeWithUCT` enquanto o nó tiver filhos. Na primeira iteração, a própria raiz é a folha selecionada.
+   2. **Expansão**: se a folha **não for terminal**, liga-lhe todos os sucessores (`expandNode`, que usa `layout.children()`).
+   3. **Simulação**: **para cada sucessor novo**, `simulateRandomPlayout` copia o layout uma vez (`clone()`) e faz jogadas uniformemente aleatórias na cópia até `isGameOver()` (sorteia uma casa e, se estiver ocupada, sorteia outra), e converte o vencedor numa recompensa para o MAX: 1, 0,5 ou 0. Se a folha selecionada for terminal, não há nada para expandir e usa-se diretamente o seu resultado.
+   4. **Retropropagação** (`backPropagation`): para cada simulação, desde o nó onde começou até à raiz, `n += 1` e `w += recompensa`.
+3. **Escolher**: o `play()` devolve o `getLastMove()` do filho da raiz com mais visitas.
 
 Alguns pormenores:
 
@@ -287,7 +289,7 @@ Alguns pormenores:
 - **Atalho:** se só houver uma casa vazia, o `play()` devolve-a sem procurar.
 - **Folhas terminais:** um nó terminal nunca é expandido; a sua "simulação" limita-se a ler o resultado. Assim, uma jogada vencedora ou perdedora fica rapidamente com as estatísticas certas. Por exemplo, numa posição em que o MAX pode ganhar já, o filho vencedor acaba com `w = n`.
 
-A procura nunca altera o layout que recebe: o `children()` devolve sempre tabuleiros novos.
+A procura nunca altera o layout que recebe: o `children()` devolve sempre tabuleiros novos, e cada simulação joga numa cópia.
 
 ---
 
@@ -309,6 +311,7 @@ classDiagram
         +getAvailableMoves() HashSet~Integer~
         +getLastMove() int
         +children() List~Ilayout~
+        +clone() Ilayout
     }
 
     class ID {
@@ -354,15 +357,18 @@ classDiagram
         +double WIN$
         +double DRAW$
         +double LOSS$
-        -long timeLimitMillis
+        -long timeLimitNanos
+        -int simulationLimit
         -double explorationConstant
         -Random random
         -TreePolicy treePolicy
         +MonteCarloTreeSearch(long timeLimitMillis)
         +MonteCarloTreeSearch(long timeLimitMillis, double c, Random random)
         +MonteCarloTreeSearch(long timeLimitMillis, double c, Random random, TreePolicy treePolicy)
+        +withSimulationLimit(int simulations, double c, Random random, TreePolicy treePolicy)$ MonteCarloTreeSearch
         +play(Ilayout layout) int
         +search(Ilayout layout) Tree
+        -isResourceRemaining(Node root, long start) boolean
         -selectPromisingNode(Node root, ID max) Node
         -expandNode(Node node) void
         -simulateRandomPlayout(Node node, ID max) double
@@ -442,6 +448,13 @@ classDiagram
         +reachablePositions(Ilayout start)$ List~Ilayout~
     }
 
+    class MinimaxAgent {
+        -Minimax minimax
+        -Random random
+        +MinimaxAgent(Minimax minimax, Random random)
+        +play(Ilayout layout) int
+    }
+
     class Analysis {
         <<utility>>
         ~run(Config config, PrintStream out)$ void
@@ -454,6 +467,8 @@ classDiagram
     Ilayout <|.. Board
     IAgent <|.. XAgent
     IAgent <|.. MonteCarloTreeSearch
+    IAgent <|.. MinimaxAgent
+    MinimaxAgent --> Minimax
     Board --> ID
     Ilayout ..> ID
     MonteCarloTreeSearch ..> Tree : constrói
@@ -482,29 +497,30 @@ classDiagram
 
 **Arquitetura**
 
-1. **A procura só conhece o `Ilayout`.** A expansão e a simulação usam ambas o `Ilayout.children()`, o operador de sucessores, por isso o `MonteCarloTreeSearch` nunca menciona o `Board`. Qualquer jogo que implemente `Ilayout` pode ser procurado.
+1. **A procura só conhece o `Ilayout`.** A expansão usa o `Ilayout.children()`, o operador de sucessores, e a simulação usa o `clone()` e o `move()`, por isso o `MonteCarloTreeSearch` nunca menciona o `Board`. Qualquer jogo que implemente `Ilayout` pode ser procurado.
 2. **`State`, `Node`, `Tree` e `UCT` separados.** O `State` diz *o que* é uma posição e guarda as suas estatísticas; o `Node` diz *onde* ela está na árvore; o `Tree` guarda a raiz; o `UCT` é a regra de seleção, implementada como funções estáticas puras para ser fácil de testar com a Fig. 2.
-3. **O `Ilayout` foi estendido com `getLastMove()`** (o enunciado permite estender a interface). O MCTS precisa de saber que jogada deu origem a cada filho da raiz; como o layout se lembra dela, não é preciso nenhum mapeamento extra.
+3. **O `Ilayout` foi estendido com `getLastMove()` e `clone()`** (o enunciado permite estender a interface). O MCTS precisa de saber que jogada deu origem a cada filho da raiz; como o layout se lembra dela, não é preciso nenhum mapeamento extra. O `clone()` é a cópia sobre a qual cada simulação joga.
 4. **O `IAgent` é uma interface com o método de instância `play(Ilayout)`.** O `XAgent` e o `MonteCarloTreeSearch` implementam-na, por isso o `Console` e o `Experiment` podem usar qualquer um dos dois.
 
 **Algoritmo**
 
-5. **As vitórias são contadas para o MAX**, com recompensas 1 / 0.5 / 0 (vitória / empate / derrota).
+5. **As vitórias são contadas para o MAX**, com recompensas 1 / 0,5 / 0 (vitória / empate / derrota).
 6. **O MAX maximiza o limite superior e o MIN minimiza o limite inferior** (Fig. 2). **Os filhos não visitados são escolhidos primeiro.**
-7. **Constante de exploração `c = √2` por omissão** (o valor do UCB1 para recompensas em `[0, 1]`). É configurável no construtor; a Fig. 2 usa 0.2.
-8. **Expansão completa e uma simulação por sucessor.** Quando uma folha não terminal é expandida, são-lhe ligados *todos* os sucessores (no Jogo do Galo são no máximo 9), e faz-se **uma simulação a partir de cada um**, como descrito no enunciado ("*Simulation: For each successor, apply a random sequence of operators until a terminal node is reached*"). É por isso que todas as folhas da Fig. 2 têm `v=1`.
-9. **A jogada final é o filho mais visitado** (Fig. 6.11); em caso de empate, ganha o de menor índice.
-10. **O recurso limitado é o tempo.** O `IS-TIME-REMAINING()` é `System.currentTimeMillis() < deadline`. Corre sempre pelo menos uma iteração, e uma jogada única é devolvida sem procurar.
-11. **O `Random` pode ser injetado** (parâmetro do construtor), para os testes poderem usar uma semente fixa.
-12. **Sem reutilização da árvore entre jogadas.** Cada `play()` constrói uma árvore nova. O Jogo do Galo é suficientemente pequeno para isto não custar nada de visível, e assim o `play()` não tem efeitos secundários.
-13. **A regra de seleção é uma estratégia (`TreePolicy`).** O `MonteCarloTreeSearch` recebe-a no construtor (por omissão, o UCT do enunciado). Assim a análise compara a regra do enunciado com uma variante usando exatamente a mesma procura.
-14. **A análise é reprodutível.** O `Minimax` dá a referência exata e o `Analysis` corre todas as experiências da secção 10 com sementes fixas; `make analysis` volta a gerar todas as tabelas.
+7. **Constante de exploração `c = √2` por omissão** (o valor do UCB1 para recompensas em `[0, 1]`). É configurável no construtor; a Fig. 2 usa 0,2.
+8. **Expansão completa e uma simulação por sucessor.** Quando uma folha não terminal é expandida, são-lhe ligados *todos* os sucessores (no Jogo do Galo são no máximo 9), e faz-se **uma simulação a partir de cada um**, como descrito no enunciado ("*Simulation: For each successor, apply a random sequence of operators until a terminal node is reached*"). É por isso que todas as folhas da Fig. 2 têm `v=1`. Uma consequência é que, no funcionamento normal, a regra "não visitados primeiro" nunca chega a ser acionada (quando a seleção passa por um nó, todos os filhos já foram simulados); a regra está mesmo assim implementada e testada, como a alínea b do enunciado exige.
+9. **Simulação sobre uma cópia.** A posição de partida é copiada uma vez e as jogadas aleatórias são feitas na cópia: sorteia-se uma casa e, se estiver ocupada (`move` devolve `false`), sorteia-se outra, o que dá uma escolha uniforme entre as casas vazias. A primeira versão gerava todos os sucessores a cada passo; a atual faz cerca de 1,5 vezes mais simulações no mesmo tempo.
+10. **A jogada final é o filho mais visitado** (Fig. 6.11); em caso de empate, ganha o de menor índice.
+11. **O recurso limitado é o tempo.** O `IS-TIME-REMAINING()` (`isResourceRemaining`) compara o tempo decorrido, medido com `System.nanoTime()` (monótono e com resolução muito inferior a 1 ms), com o limite. Corre sempre pelo menos uma iteração, e uma jogada única é devolvida sem procurar. Opcionalmente, `MonteCarloTreeSearch.withSimulationLimit` limita a procura pelo número de simulações, o que torna os resultados independentes da máquina.
+12. **O `Random` pode ser injetado** (parâmetro do construtor), para os testes poderem usar uma semente fixa.
+13. **Sem reutilização da árvore entre jogadas.** Cada `play()` constrói uma árvore nova. O Jogo do Galo é suficientemente pequeno para isto não custar nada de visível, e assim o `play()` não tem efeitos secundários.
+14. **A regra de seleção é uma estratégia (`TreePolicy`).** O `MonteCarloTreeSearch` recebe-a no construtor (por omissão, o UCT do enunciado). Assim a análise compara a regra do enunciado com uma variante usando exatamente a mesma procura.
+15. **A análise é reprodutível.** O `Minimax` dá a referência exata e o `Analysis` corre todas as experiências da secção 10 com sementes fixas; `make analysis` volta a gerar todas as tabelas.
 
 ---
 
 ## 8. Testes unitários
 
-Os testes usam **JUnit 6** (Jupiter), estão em [`test/`](test/) e correm com `make test`. São **218 execuções de testes** (os testes parametrizados e repetidos contam individualmente). O `make coverage` corre-os com o **JaCoCo**:
+Os testes usam **JUnit 6** (Jupiter), estão em [`test/`](test/) e correm com `make test`. São **237 execuções de testes** (os testes parametrizados e repetidos contam individualmente). O `make coverage` corre-os com o **JaCoCo**:
 
 | Classe | Instruções | Ramos | Linhas |
 |---|---|---|---|
@@ -518,14 +534,16 @@ Os testes usam **JUnit 6** (Jupiter), estão em [`test/`](test/) e correm com `m
 | Console | 100% | 100% | 100% |
 | Experiment | 100% | 100% | 100% |
 | Minimax | 100% | 100% | 100% |
+| MinimaxAgent | 100% | 100% | 100% |
 | Analysis | 100% | 100% | 100% |
-| ID | 100% | — | 100% |
+| ID | 100% | (sem ramos) | 100% |
 
 | Classe de teste | O que verifica |
 |---|---|
 | `BoardTest` | Tabuleiro novo; jogadas válidas, em casas ocupadas e fora do tabuleiro (por índice e por coordenadas); correspondência índice ↔ coordenadas; vitória em cada uma das 8 linhas; vitória do O; vitória completada a meio da linha; vitória na última casa (não é empate); empate; jogadas depois do fim; `reset`; `clone` profundo; cópia defensiva das jogadas disponíveis; `children()` (número, ordem, vez, pai inalterado, vazio no fim); `equals`/`hashCode`; `toString`; `isBlank`. |
-| `UCTTest` | **Todos os números da Fig. 2** (0.65, 0.31, 0.74, 0.19, 0.75, 1.21, 0.21) e **o caminho que a figura seleciona**; as fórmulas exatas; `c = 0`; `t = 1`; um `n` menor dá um bónus maior; `t`, `n`, `c` inválidos (incluindo NaN); não visitados primeiro; MAX maximiza, MIN minimiza; o MIN explora filhos pouco visitados (e minimizar o UCB1 não o faria); empates. |
-| `MonteCarloTreeSearchTest` | Validação do construtor e das pré-condições (incluindo a política de árvore); a política dada é a usada na seleção; recompensas para o MAX; forma da árvore (um filho por jogada, por ordem, ligações ao pai); **as visitas batem certo** em toda a árvore e **nenhum nó fica por visitar** (cada sucessor é simulado); `0 ≤ w ≤ n` em todo o lado; até a procura mais curta visita todas as jogadas; chegada a nós terminais; um filho vencedor tem `w = n`; o layout nunca é alterado; o limite de tempo é respeitado; o atalho da jogada única. **Tática:** aproveitar uma vitória imediata (X e O), preferir ganhar a bloquear, bloquear (X e O), criar um garfo (*fork*), defender a armadilha dos cantos opostos. **Força:** nunca perde contra o agente aleatório (20 jogos) e o jogo contra si próprio é empate. |
+| `UCTTest` | **Todos os números da Fig. 2** (0,65; 0,31; 0,74; 0,19; 0,75; 1,21; 0,21) e **o caminho que a figura seleciona**; as fórmulas exatas; `c = 0`; `t = 1`; um `n` menor dá um bónus maior; `t`, `n`, `c` inválidos (incluindo NaN); não visitados primeiro; MAX maximiza, MIN minimiza; o MIN explora filhos pouco visitados (e minimizar o UCB1 não o faria); empates. |
+| `MonteCarloTreeSearchTest` | Validação do construtor e das pré-condições (incluindo a política de árvore); a política dada é a usada na seleção; recompensas para o MAX; forma da árvore (um filho por jogada, por ordem, ligações ao pai); **as visitas batem certo** em toda a árvore e **nenhum nó fica por visitar** (cada sucessor é simulado); `0 ≤ w ≤ n` em todo o lado; até a procura mais curta visita todas as jogadas; chegada a nós terminais; um filho vencedor tem `w = n`; o layout nunca é alterado; o limite de tempo é respeitado; o atalho da jogada única. **Limite de simulações:** argumentos inválidos; a procura pára logo depois do limite; a mesma semente constrói exatamente a mesma árvore. **Tática:** aproveitar uma vitória imediata (X e O), preferir ganhar a bloquear, bloquear (X e O), criar um garfo (*fork*), defender a armadilha dos cantos opostos. **Força:** nunca perde contra o agente aleatório (20 jogos); os jogos contra si próprio e contra o jogador perfeito são empates. |
+| `MinimaxAgentTest` | Argumentos inválidos; joga sempre uma jogada ótima nas 4 520 posições não terminais; todas as jogadas ótimas podem ser escolhidas; tabuleiro inalterado; dois jogadores perfeitos empatam sempre; nunca perde contra o agente aleatório. |
 | `MinimaxTest` | Valor do tabuleiro vazio (empate); jogos terminados; vitória imediata; garfo; memorização; jogadas ótimas das aberturas; **4 520 posições não terminais e 3 191 críticas**; argumentos inválidos. |
 | `AnalysisTest` | Intervalo de Wilson; medição da precisão; a variante da regra do MIN; todas as experiências correm no modo rápido e produzem as tabelas esperadas; escolha da configuração. |
 | `StateTest` | Valores iniciais, delegação no layout, `incrementVisit`, limites do `addScore` (incluindo NaN e infinito). |
@@ -535,7 +553,7 @@ Os testes usam **JUnit 6** (Jupiter), estão em [`test/`](test/) e correm com `m
 | `ConsoleTest` | Ganha o X, ganha o O, empate; entrada inválida (texto, fora do tabuleiro, casa ocupada) rejeitada e pedida de novo; fim da entrada; leitura dos argumentos; o `main` joga os 3 jogos a partir de **uma só** *stream* de entrada. |
 | `ExperimentTest` | Todos os resultados são contados; agentes que jogam numa casa ocupada são detetados; leitura dos argumentos; o `main` mostra a tabela. |
 
-Os testes do MCTS são limitados por tempo, por isso o número de iterações varia de máquina para máquina. As posições táticas foram escolhidas para bastarem algumas centenas de simulações, e os testes dão ao agente entre 200 e 500 ms, o que corresponde a dezenas de milhares de simulações.
+Os testes do MCTS são limitados por tempo, por isso o número de iterações varia de máquina para máquina. As posições táticas foram escolhidas para bastarem algumas centenas de simulações, e os testes dão ao agente entre 200 e 500 ms, o que corresponde a dezenas de milhares de simulações. Os testes com limite de simulações não dependem da máquina.
 
 ---
 
@@ -553,40 +571,49 @@ Todos os ficheiros de código têm Javadoc para a classe ou enumeração e para 
 
 Os resultados completos, com tabelas e figuras, estão no capítulo 7 do [relatório](docs/relatorio.pdf). Aqui fica o resumo.
 
-**Reprodutibilidade:** todas as experiências desta secção são feitas pela classe [`Analysis`](src/Analysis.java) e podem ser repetidas com `make analysis`, que imprime as tabelas em Markdown e as guarda em `build/analysis.md` (cerca de 3,5 minutos; `make analysis ANALYSIS_ARGS=quick` corre uma versão reduzida em menos de 1 segundo). Os geradores aleatórios usam sementes fixas, mas a procura é limitada por tempo, por isso os valores exatos variam ligeiramente de execução para execução e de máquina para máquina; as conclusões não mudam.
+**Reprodutibilidade:** todas as experiências desta secção são feitas pela classe [`Analysis`](src/Analysis.java) e podem ser repetidas com `make analysis`, que imprime as tabelas em Markdown e as guarda em `build/analysis.md` (cerca de 4 minutos; `make analysis ANALYSIS_ARGS=quick` corre uma versão reduzida em poucos segundos). Os geradores aleatórios usam sementes fixas. Quase todas as experiências limitam a procura por tempo, por isso os valores exatos variam ligeiramente de execução para execução e de máquina para máquina; a experiência com número fixo de simulações dá exatamente os mesmos números em qualquer máquina.
 
-**Metodologia:** Intel Core Ultra 9 285H, OpenJDK 25, `c = √2` salvo indicação em contrário. A máquina virtual Java é aquecida antes de medir, para os tempos não incluírem a compilação JIT. Para as proporções indica-se o intervalo de confiança a 95% de Wilson. Como o Jogo do Galo está resolvido, a classe [`Minimax`](src/Minimax.java) calcula o valor exato de cada uma das **4 520 posições não terminais** e as respetivas **jogadas ótimas** (as que mantêm o valor da posição). Uma posição é **crítica** se tiver pelo menos uma jogada não ótima; há **3 191** posições críticas.
+**Metodologia:** Intel Core i5-10300H, OpenJDK 25, `c = √2` salvo indicação em contrário. A máquina virtual Java é aquecida antes de medir, para os tempos não incluírem a compilação JIT. Para as proporções indica-se o intervalo de confiança a 95% de Wilson. Como o Jogo do Galo está resolvido, a classe [`Minimax`](src/Minimax.java) calcula o valor exato de cada uma das **4 520 posições não terminais** e as respetivas **jogadas ótimas** (as que mantêm o valor da posição). Uma posição é **crítica** se tiver pelo menos uma jogada não ótima; há **3 191** posições críticas. O [`MinimaxAgent`](src/MinimaxAgent.java) usa o mesmo minimax para jogar na perfeição.
 
 **Simulações por jogada** (média de 20 procuras; 5 para 1000 ms):
 
 | Tempo por jogada | Tabuleiro vazio | Após 2 jogadas |
 |---|---|---|
-| 1 ms | 229 | 1 003 |
-| 2 ms | 789 | 4 900 |
-| 5 ms | 1 999 | 15 154 |
-| 10 ms | 3 806 | 23 144 |
-| 50 ms | 35 326 | 114 543 |
-| 100 ms | 83 018 | 242 728 |
-| 1000 ms | 1 172 639 | 2 150 898 |
+| 1 ms | 767 | 1 039 |
+| 2 ms | 1 360 | 1 799 |
+| 5 ms | 5 399 | 6 668 |
+| 10 ms | 10 626 | 13 712 |
+| 50 ms | 49 250 | 74 197 |
+| 100 ms | 77 807 | 127 973 |
+| 1000 ms | 581 579 | 1 121 905 |
 
-Após duas jogadas há 2 a 6 vezes mais simulações no mesmo tempo, porque cada simulação é mais curta. Ou seja, **as decisões mais difíceis, no início do jogo, são também as que dispõem de menos simulações**.
+Até cerca de 50 ms, o MCTS faz aproximadamente 1 000 simulações por milissegundo; em procuras longas o ritmo desce (cerca de 600 por milissegundo em 1 s), porque a árvore fica muito grande, e também varia mais (em dez procuras seguidas de 1 s, entre 567 mil e 773 mil simulações). **As decisões mais difíceis, no início do jogo, são também as que dispõem de menos simulações.**
 
 **Jogos** (200 por confronto; vitórias do X / vitórias do O / empates):
 
 | Tempo | Confronto | X / O / E | Proporção [IC 95%] |
 |---|---|---|---|
-| 1 ms | MCTS (X) vs Aleatório (O) | 197 / 0 / 3 | vitórias do MCTS: 98.5% [95.7, 99.5] |
-| 1 ms | Aleatório (X) vs MCTS (O) | 4 / 172 / 24 | vitórias do MCTS: 86.0% [80.5, 90.1] |
-| 1 ms | MCTS (X) vs MCTS (O) | 35 / 0 / 165 | empates: 82.5% [76.6, 87.1] |
-| 10 ms | MCTS (X) vs Aleatório (O) | 199 / 0 / 1 | vitórias do MCTS: 99.5% [97.2, 99.9] |
-| 10 ms | Aleatório (X) vs MCTS (O) | 0 / 186 / 14 | vitórias do MCTS: 93.0% [88.6, 95.8] |
-| 10 ms | MCTS (X) vs MCTS (O) | 0 / 0 / 200 | empates: 100% [98.1, 100] |
+| 1 ms | MCTS (X) contra Aleatório (O) | 199 / 0 / 1 | vitórias do MCTS: 99,5% [97,2; 99,9] |
+| 1 ms | Aleatório (X) contra MCTS (O) | 1 / 179 / 20 | vitórias do MCTS: 89,5% [84,5; 93,0] |
+| 1 ms | MCTS (X) contra MCTS (O) | 9 / 0 / 191 | empates: 95,5% [91,7; 97,6] |
+| 10 ms | MCTS (X) contra Aleatório (O) | 198 / 0 / 2 | vitórias do MCTS: 99,0% [96,4; 99,7] |
+| 10 ms | Aleatório (X) contra MCTS (O) | 0 / 190 / 10 | vitórias do MCTS: 95,0% [91,0; 97,3] |
+| 10 ms | MCTS (X) contra MCTS (O) | 0 / 0 / 200 | empates: 100% [98,1; 100] |
+
+**Jogos contra um jogador perfeito** (200 jogos de cada lado; o jogador perfeito escolhe ao acaso entre as jogadas ótimas):
+
+| Tempo | MCTS (X) contra Perfeito (O) | Perfeito (X) contra MCTS (O) | Derrotas do MCTS [IC 95%] |
+|---|---|---|---|
+| 1 ms | 0 / 0 / 200 | 8 / 0 / 192 | 2,0% [1,0; 3,9] |
+| 2 ms | 0 / 0 / 200 | 0 / 0 / 200 | 0% [0; 1,0] |
+| 5 ms | 0 / 0 / 200 | 0 / 0 / 200 | 0% [0; 1,0] |
+| 10 ms | 0 / 0 / 200 | 0 / 0 / 200 | 0% [0; 1,0] |
 
 **Jogadas ótimas nas 3 191 posições críticas**, por número de casas vazias (entre parênteses, o número de posições):
 
 | Tempo | 8 (9) | 7 (60) | 6 (186) | 5 (640) | 4 (768) | 3 (1032) | 2 (496) | Total |
 |---|---|---|---|---|---|---|---|---|
-| 1 ms | 66.7% | 78.3% | 100% | 100% | 100% | 100% | 100% | 99.5% |
+| 1 ms | 88,9% | 100% | 100% | 100% | 100% | 100% | 100% | 99,97% |
 | 2 ms | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
 | 5 ms | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
 | 10 ms | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
@@ -595,41 +622,41 @@ Após duas jogadas há 2 a 6 vezes mais simulações no mesmo tempo, porque cada
 
 | Jogadas feitas | Respostas ótimas | 1 ms | 2 ms | 5 ms | 10 ms |
 |---|---|---|---|---|---|
-| X no canto (0) | centro (4) | 60.0% | 95.5% | 100% | 100% |
-| X numa aresta (1) | 0, 2, 4, 7 | 78.5% | 93.0% | 100% | 100% |
-| X no centro (4) | cantos (0, 2, 6, 8) | 89.0% | 97.0% | 100% | 100% |
+| X no canto (0) | centro (4) | 96,5% | 100% | 100% | 100% |
+| X numa aresta (1) | 0, 2, 4, 7 | 93,5% | 98,5% | 100% | 100% |
+| X no centro (4) | cantos (0, 2, 6, 8) | 100% | 100% | 100% | 100% |
 | X 0, O 4, X 8 | arestas (1, 3, 5, 7) | 100% | 100% | 100% | 100% |
 
-**Posições táticas** (100 decisões por posição; jogadas ótimas calculadas pelo minimax):
+**Respostas ótimas nas aberturas com um número fixo de simulações** (200 decisões por posição; números iguais em qualquer máquina):
 
-| Posição (jogadas feitas) | Ótimas | 1 ms | 2 ms | 5 ms | 10 ms | 50 ms |
+| Jogadas feitas | 250 | 500 | 1 000 | 2 000 | 5 000 | 10 000 |
 |---|---|---|---|---|---|---|
-| X ganha já (0, 3, 1, 4) | 2 | 100% | 99% | 100% | 100% | 100% |
-| O ganha ou bloqueia (0, 3, 1, 4, 8) | 2, 5 | 100% | 100% | 100% | 100% | 100% |
-| O bloqueia (0, 4, 1) | 2 | 100% | 100% | 100% | 100% | 100% |
-| X bloqueia (0, 4, 7, 2) | 6 | 100% | 100% | 100% | 100% | 100% |
-| X cria um garfo (0, 1, 4, 8) | 3, 6 | 100% | 100% | 100% | 100% | 100% |
-| O defende cantos opostos (0, 4, 8) | 1, 3, 5, 7 | 100% | 100% | 100% | 100% | 100% |
+| X no canto (0) | 61,0% | 86,0% | 98,5% | 99,5% | 100% | 100% |
+| X numa aresta (1) | 82,0% | 87,0% | 94,0% | 98,5% | 100% | 100% |
+| X no centro (4) | 86,5% | 94,0% | 99,5% | 100% | 100% | 100% |
+| X 0, O 4, X 8 | 82,5% | 98,5% | 100% | 100% | 100% | 100% |
 
-**Raiz no tabuleiro vazio** (1 s, cerca de 1.66 milhões de simulações): percentagem de visitas e valor `w/n` para o X de cada primeira jogada.
+**Posições táticas** (100 decisões por posição; jogadas ótimas calculadas pelo minimax): o MCTS acertou em **100%** das decisões nas seis posições (X ganha já; O ganha ou bloqueia; O bloqueia; X bloqueia; X cria um garfo; O defende cantos opostos), com 1, 2, 5, 10 e 50 ms.
+
+**Raiz no tabuleiro vazio** (uma procura de 1 s, com 847 530 simulações): percentagem de visitas e valor `w/n` para o X de cada primeira jogada.
 
 |   |   |   |
 |---|---|---|
-| 9.4% · 0.507 | 8.6% · 0.506 | 9.6% · 0.507 |
-| 8.7% · 0.506 | **27.6% · 0.513** | 8.8% · 0.506 |
-| 9.3% · 0.507 | 8.6% · 0.506 | 9.5% · 0.507 |
+| 8,9% · 0,513 | 8,1% · 0,512 | 8,9% · 0,513 |
+| 8,0% · 0,512 | **31,9% · 0,522** | 8,1% · 0,512 |
+| 9,0% · 0,513 | 8,1% · 0,512 | 9,0% · 0,513 |
 
 **Constante de exploração `c`** (2 ms por jogada; precisão média nas seis posições táticas, 100 decisões cada; 200 jogos do MCTS como O contra o agente aleatório):
 
 | `c` | Precisão tática | Vitórias | Derrotas | Empates |
 |---|---|---|---|---|
-| 0 | 86.3% | 147 | 27 | 26 |
-| 0.2 | 100% | 185 | 1 | 14 |
-| 0.5 | 99.8% | 183 | 0 | 17 |
-| 1 | 100% | 182 | 0 | 18 |
-| √2 | 100% | 185 | 1 | 14 |
-| 2 | 100% | 177 | 0 | 23 |
-| 4 | 99.8% | 183 | 1 | 16 |
+| 0 | 86,7% | 145 | 30 | 25 |
+| 0,2 | 100% | 185 | 0 | 15 |
+| 0,5 | 100% | 189 | 0 | 11 |
+| 1 | 100% | 186 | 0 | 14 |
+| √2 | 100% | 186 | 0 | 14 |
+| 2 | 100% | 186 | 0 | 14 |
+| 4 | 100% | 190 | 0 | 10 |
 
 **Regra do MIN:** comparação com uma variante em que o MIN minimiza o UCB1 em vez do limite inferior. A variante é passada ao mesmo `MonteCarloTreeSearch` como outra `TreePolicy`, por isso tudo o resto é igual.
 
@@ -638,45 +665,45 @@ Após duas jogadas há 2 a 6 vezes mais simulações no mesmo tempo, porque cada
 | X ganha já | 100% | 100% | 100% | 100% |
 | O ganha ou bloqueia | 100% | 100% | 100% | 100% |
 | O bloqueia | 100% | 100% | 100% | 100% |
-| X bloqueia | 100% | 48% | 100% | 48% |
-| X cria um garfo | 100% | 86% | 100% | 86% |
-| O defende cantos opostos | 100% | 67% | 100% | 66% |
-| **Média** | 100% | 83.5% | 100% | 83.3% |
+| X bloqueia | 100% | 49% | 100% | 49% |
+| X cria um garfo | 100% | 83% | 100% | 82% |
+| O defende cantos opostos | 100% | 63% | 100% | 74% |
+| **Média** | 100% | 82,5% | 100% | 84,2% |
 
 | Jogos com 5 ms (200 contra o aleatório; 100 de cada lado entre as regras) | Vitórias do X | Vitórias do O | Empates |
 |---|---|---|---|
-| Aleatório (X) vs Enunciado (O) | 0 | 187 | 13 |
-| Aleatório (X) vs Variante (O) | 25 | 164 | 11 |
-| Enunciado (X) vs Variante (O) | 84 | 0 | 16 |
-| Variante (X) vs Enunciado (O) | 1 | 49 | 50 |
+| Aleatório (X) contra Enunciado (O) | 0 | 182 | 18 |
+| Aleatório (X) contra Variante (O) | 13 | 177 | 10 |
+| Enunciado (X) contra Variante (O) | 92 | 0 | 8 |
+| Variante (X) contra Enunciado (O) | 0 | 40 | 60 |
 
 **Análise**
 
-- **Com 10 ms por jogada (cerca de 4 000 simulações) o MCTS não perdeu nenhum dos 400 jogos** contra o agente aleatório (taxa de derrotas inferior a 1% com 95% de confiança) e **empatou todos os 200 jogos contra si próprio**. Como dois jogadores perfeitos empatam sempre, isto é consistente com um jogo ótimo.
-- **Com 1 ms o agente é mais fraco:** perdeu 4 jogos como O contra o agente aleatório (2.0%, IC [0.8, 5.0]) e, contra si próprio, o X ganhou 35 vezes. Os empates contra o agente aleatório não são, em geral, erros: o jogador aleatório às vezes defende por acaso, e o Jogo do Galo não tem vitória forçada. Como O, o MCTS ganha menos (86–93% contra 98.5–99.5% como X), porque o X joga primeiro e tem a iniciativa.
-- **A partir de 2 ms, o MCTS escolheu uma jogada ótima em todas as 3 191 posições críticas.** Com 1 ms, todos os erros acontecem nas posições com 7 ou 8 casas vazias, ou seja, nas respostas às primeiras jogadas; a partir de 6 casas vazias acerta sempre.
-- **A resposta a um canto é a decisão mais difícil:** só o centro empata, e o erro só é castigado várias jogadas depois, por um garfo. Com 1 ms o MCTS acerta em 60% dos casos; com 5 ms acerta sempre. Os erros vêm das aberturas, e não da tática imediata: nas posições táticas o MCTS acerta praticamente sempre (uma única falha em 100 com 2 ms). Segundo o minimax, na posição «O ganha ou bloqueia» bloquear também é ótimo, porque o O mantém uma vitória forçada; o critério de ótimo é manter o valor da posição, e não ganhar no menor número de jogadas.
-- **O MCTS prefere abrir no centro** (27.6% das visitas). Segundo o minimax, todas as primeiras jogadas empatam; a preferência vem de as simulações aleatórias valorizarem posições com mais oportunidades de vitória contra jogadas imperfeitas. Os valores `w/n` (≈ 0.51) são estimativas enviesadas pelas simulações aleatórias, mas a *ordem* das visitas converge para jogadas ótimas, e é a ordem que decide a jogada.
-- **É precisa alguma exploração.** Com `c = 0` a seleção é gulosa: o agente perde 27 dos 200 jogos contra o agente aleatório (13.5%, IC [9.4, 18.9]) e falha cerca de 14% das decisões táticas. Para qualquer `c` entre 0.2 e 4 os resultados são equivalentes (0 ou 1 derrota em 200 jogos; 99.8–100% de precisão tática).
-- **A regra do MIN do enunciado é essencial.** Com a variante, nos nós MIN as respostas do adversário mais visitadas são sempre as preferidas, e as pouco visitadas, que podem ser precisamente as ameaças, quase não são exploradas. O agente falha mais de metade das vezes um bloqueio simples, perde 12.5% dos jogos contra um jogador aleatório (IC [8.6, 17.8], contra 0 derrotas da regra do enunciado) e perde a grande maioria dos jogos contra a versão correta, mesmo jogando primeiro. Mais tempo não resolve, porque o erro está na regra de seleção e não na falta de simulações.
+- **Contra um jogador perfeito, o MCTS empatou os 1 200 jogos jogados com 2, 5 e 10 ms por jogada** (taxa de derrotas inferior a 0,3% com 95% de confiança). Com 1 ms perdeu 8 dos 200 jogos em que jogava como O, por erros nas respostas à primeira jogada. Empatar contra si próprio não chega para mostrar que o agente é perfeito (dois agentes com o mesmo defeito também empatam); esta experiência mostra-o diretamente.
+- **Com 10 ms por jogada (cerca de 10 000 simulações) o MCTS não perdeu nenhum dos 400 jogos** contra o agente aleatório e **empatou todos os 200 jogos contra si próprio**. Com 1 ms perdeu 1 jogo como O contra o agente aleatório e, contra si próprio, o X ganhou 9 vezes.
+- **As respostas à primeira jogada são as decisões mais difíceis:** a jogada errada só é castigada várias jogadas depois, por um garfo. Com 1 ms o MCTS falha entre 3,5% e 6,5% destas respostas, com 2 ms ainda falha 1,5% das respostas a uma aresta, e **a partir de 5 ms acerta sempre**. Com um número fixo de simulações, **5 000 simulações bastam para todas as respostas serem ótimas**, em qualquer máquina. Nas posições táticas, em que as consequências aparecem logo, acerta sempre, mesmo com 1 ms.
+- **O MCTS prefere abrir no centro** (31,9% das visitas). Segundo o minimax, todas as primeiras jogadas empatam; a preferência vem de as simulações aleatórias valorizarem posições com mais oportunidades de vitória contra jogadas imperfeitas. Os valores `w/n` (entre 0,512 e 0,522) são estimativas enviesadas pelas simulações aleatórias, mas a *ordem* das visitas converge para jogadas ótimas, e é a ordem que decide a jogada.
+- **É precisa alguma exploração.** Com `c = 0` a seleção é gulosa: o agente perde 30 dos 200 jogos contra o agente aleatório (15,0%, IC [10,7; 20,6]) e falha cerca de 13% das decisões táticas. Para qualquer `c` entre 0,2 e 4 os resultados são equivalentes (nenhuma derrota em 200 jogos; 100% de precisão tática).
+- **A regra do MIN do enunciado é essencial.** Com a variante, nos nós MIN as respostas do adversário mais visitadas são sempre as preferidas, e as pouco visitadas, que podem ser precisamente as ameaças, quase não são exploradas. O agente falha cerca de metade das vezes um bloqueio simples, perde 6,5% dos jogos contra um jogador aleatório (IC [3,8; 10,8], contra nenhuma derrota da regra do enunciado) e, em 200 jogos contra a versão correta, perdeu 132 e não ganhou nenhum. Mais tempo não resolve, porque o erro está na regra de seleção e não na falta de simulações.
 
 **Limitações**
 
-- Os resultados dependem da máquina, porque o recurso limitado é o tempo e não um número fixo de iterações; os tempos devem ser lidos através do número de simulações, e as pequenas diferenças entre execuções de `make analysis` devem-se a isso.
+- Por omissão, o recurso limitado é o tempo, por isso a maior parte dos resultados depende da máquina; os tempos devem ser lidos através do número de simulações. A experiência com número fixo de simulações mostra que as conclusões não dependem da máquina.
 - A mesma posição alcançada por ordens de jogadas diferentes fica em nós diferentes (não há tabela de transposições), por isso as estatísticas não são partilhadas entre eles.
-- As simulações são uniformemente aleatórias, o que enviesa os valores `w/n`. Simulações mais informadas (por exemplo, "ganha se puderes, bloqueia se tiveres de bloquear") tornariam as estimativas mais fiáveis e reduziriam os erros de abertura com orçamentos pequenos.
+- As simulações são uniformemente aleatórias, o que enviesa os valores `w/n`. Simulações mais informadas (por exemplo, "ganha se puderes, bloqueia se tiveres de bloquear") tornariam as estimativas mais fiáveis, mas afastam-se da abordagem pedida no enunciado.
 - A árvore é reconstruída em cada jogada; reutilizar a subárvore da jogada escolhida aproveitaria as simulações já feitas.
 
 ---
 
 ## 11. Conclusões
 
-- O MCTS com a política UCT adaptada a dois jogadores (o MAX maximiza o limite superior, o MIN minimiza o limite inferior e os filhos não visitados são escolhidos primeiro) joga o Jogo do Galo de forma ótima com poucos milissegundos por jogada: a partir de 2 ms escolheu uma jogada ótima em todas as 3 191 posições críticas, e com 10 ms empatou todos os jogos contra si próprio e não perdeu nenhum contra o agente aleatório.
-- Os erros com orçamentos pequenos concentram-se nas aberturas, onde as consequências de uma má jogada só aparecem várias jogadas depois e onde há menos simulações por segundo. A tática imediata é resolvida mesmo com algumas centenas de simulações.
-- A regra do enunciado para os nós MIN é essencial: minimizar o UCB1 em vez do limite inferior reduz a precisão tática para cerca de 83% e faz o agente perder 12.5% dos jogos contra um jogador aleatório, independentemente do tempo disponível.
-- É necessária alguma exploração (`c > 0`), mas neste jogo o valor exato de `c` entre 0.2 e 4 tem pouco efeito.
+- O MCTS com a política UCT adaptada a dois jogadores (o MAX maximiza o limite superior, o MIN minimiza o limite inferior e os filhos não visitados são escolhidos primeiro) joga o Jogo do Galo na perfeição com poucos milissegundos por jogada. Com 5 ms (cerca de 5 000 simulações nesta máquina) todas as decisões medidas foram ótimas; com 5 000 simulações, as respostas de abertura são sempre ótimas em qualquer máquina.
+- Contra um jogador perfeito, o MCTS empatou os 1 200 jogos jogados com 2, 5 e 10 ms por jogada; com 10 ms empatou também todos os jogos contra si próprio e não perdeu nenhum contra o agente aleatório.
+- Os erros com orçamentos pequenos (1 e 2 ms) concentram-se nas respostas às primeiras jogadas, onde as consequências de uma má jogada só aparecem várias jogadas depois e onde há menos simulações por segundo. A tática imediata é resolvida mesmo com 1 ms.
+- A regra do enunciado para os nós MIN é essencial: minimizar o UCB1 em vez do limite inferior reduz a precisão tática para cerca de 83% e faz o agente perder jogos contra um jogador aleatório, independentemente do tempo disponível.
+- É necessária alguma exploração (`c > 0`), mas neste jogo o valor exato de `c` entre 0,2 e 4 tem pouco efeito.
 - Como a procura só depende do `Ilayout` e a regra de seleção é uma estratégia separada (`TreePolicy`), as classes do MCTS servem para qualquer outro jogo de dois jogadores e permitem comparar políticas de árvore de forma justa.
-- A análise é reprodutível (`make analysis`), e os 218 testes unitários verificam a política de árvore com o exemplo do enunciado (Fig. 2), a consistência da árvore de procura, o minimax de referência, o jogo tático e a força do agente, com 100% de cobertura de código.
+- A análise é reprodutível (`make analysis`), e os 237 testes unitários verificam a política de árvore com o exemplo do enunciado (Fig. 2), a consistência da árvore de procura, o minimax de referência, o jogo tático e a força do agente, com 100% de cobertura de código.
 
 ---
 
