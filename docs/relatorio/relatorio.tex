@@ -23,7 +23,6 @@
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage{adjustbox}
-\usepackage{pdflscape}
 % Vírgula decimal dentro das fórmulas ($0,2$ em vez de $0, 2$).
 \usepackage{icomma}
 \usepackage{tikz}
@@ -888,17 +887,15 @@ private void backPropagation(Node node, double result)
 \section{Diagrama de classes UML}
 \label{sec:uml}
 
-A Figura~\ref{fig:uml}, na página seguinte (em modo paisagem, para ser legível
-quando impressa), mostra o diagrama de classes da implementação. Por
+A Figura~\ref{fig:uml} mostra o diagrama de classes da implementação. Por
 simplicidade, omitem-se alguns métodos privados auxiliares, os \emph{getters}
 triviais e os métodos herdados de \code{Object}; nos métodos indicam-se apenas
 os nomes dos parâmetros, cujos tipos coincidem com os dos atributos
 correspondentes.
 
-\begin{landscape}
 \begin{figure}
 \centering
-\begin{adjustbox}{max width=\linewidth, max totalheight=0.88\textheight}
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.85\textheight}
 \begin{tikzpicture}[node distance=1.2cm and 1.6cm]
 
 % ---------------- coluna 1: jogo
@@ -945,7 +942,7 @@ correspondentes.
 };
 
 % ---------------- coluna 2: agentes
-\node[umlclass, anchor=north west] (mcts) at ($(ilayout.east |- board.north)+(2.2,0)$) {
+\node[umlclass, anchor=north west] (mcts) at ($(ilayout.east |- board.north)+(1.4,0)$) {
   \textbf{MonteCarloTreeSearch}
   \nodepart{two}
   + \underline{WIN, DRAW, LOSS : double}\\
@@ -955,10 +952,10 @@ correspondentes.
   - random : Random\\
   - treePolicy : TreePolicy
   \nodepart{three}
-  + MonteCarloTreeSearch(timeLimitMillis)\\
-  + MonteCarloTreeSearch(timeLimitMillis, c, random)\\
-  + MonteCarloTreeSearch(timeLimitMillis, c, random, treePolicy)\\
-  + \underline{withSimulationLimit(simulations, c, random, treePolicy)}\\
+  + MonteCarloTreeSearch(millis)\\
+  + MonteCarloTreeSearch(millis, c, random)\\
+  + MonteCarloTreeSearch(millis, c, random, policy)\\
+  + \underline{withSimulationLimit(sims, c, random, policy)}\\
   + play(layout) : int\\
   + search(layout) : Tree\\
   - isResourceRemaining(root, start) : boolean\\
@@ -976,7 +973,7 @@ correspondentes.
   + play(layout : Ilayout) : int
 };
 
-\node[umlclass, right=1cm of iagent.south east, anchor=south west] (xagent) {
+\node[umlclass, right=0.5cm of iagent.south east, anchor=south west] (xagent) {
   \textbf{XAgent}
   \nodepart{two}
   - random : Random
@@ -1019,29 +1016,8 @@ correspondentes.
   + \underline{main(args) : void}
 };
 
-\node[umlclass] (minimax) at (id |- analysis) {
-  \textbf{Minimax} \textit{\{final\}}
-  \nodepart{two}
-  - values : Map<Ilayout, Integer>
-  \nodepart{three}
-  + value(layout) : int\\
-  + optimalMoves(layout) : Set<Integer>\\
-  + isCritical(layout) : boolean\\
-  + \underline{reachablePositions(start) : List<Ilayout>}
-};
-
-\node[umlclass, below=of minimax.south west, anchor=north west] (minimaxagent) {
-  \textbf{MinimaxAgent}
-  \nodepart{two}
-  - minimax : Minimax\\
-  - random : Random
-  \nodepart{three}
-  + MinimaxAgent(minimax, random)\\
-  + play(layout) : int
-};
-
 % ---------------- coluna 3: árvore de procura
-\node[umlclass, anchor=north west] (tree) at ($(mcts.north east)+(2.4,0)$) {
+\node[umlclass, anchor=north west] (tree) at ($(mcts.north east)+(2.0,0)$) {
   \textbf{Tree}
   \nodepart{two}
   - root : Node
@@ -1097,6 +1073,28 @@ correspondentes.
   + addScore(score) : void
 };
 
+% ---------------- referência (por baixo da coluna 3)
+\node[umlclass, anchor=north west] (minimax) at (state.west |- analysis.north) {
+  \textbf{Minimax} \textit{\{final\}}
+  \nodepart{two}
+  - values : Map<Ilayout, Integer>
+  \nodepart{three}
+  + value(layout) : int\\
+  + optimalMoves(layout) : Set<Integer>\\
+  + isCritical(layout) : boolean\\
+  + \underline{reachablePositions(start) : List<Ilayout>}
+};
+
+\node[umlclass, below=of minimax.south west, anchor=north west] (minimaxagent) {
+  \textbf{MinimaxAgent}
+  \nodepart{two}
+  - minimax : Minimax\\
+  - random : Random
+  \nodepart{three}
+  + MinimaxAgent(minimax, random)\\
+  + play(layout) : int
+};
+
 % ---------------- relações
 % (as associações State -> Ilayout, Experiment -> IAgent/Board e
 %  Analysis -> MonteCarloTreeSearch/TreePolicy ficam indicadas pelos tipos dos
@@ -1106,8 +1104,8 @@ correspondentes.
 \draw[realizes] (xagent.west) -- (iagent.east);
 \draw[realizes] (mcts.north) -- ++(0,0.7) -| ($(iagent.south)+(0.6,0)$);
 \draw[depends] (mcts.west) -- ++(-1.2,0) |- node[lbl, pos=0.75] {procura} (ilayout.east);
-\draw[depends] (mcts.east) -- node[lbl, above] {constrói} (tree.west);
-\draw[assoc] (mcts.north east) -- node[lbl, sloped, above] {seleção} (treepolicy.south west);
+\draw[depends] (mcts.east) -- node[lbl, below, pos=0.45] {constrói} (tree.west);
+\draw[assoc] (mcts.north east) -- node[lbl, sloped, below, pos=0.4] {seleção} (treepolicy.south west);
 \draw[realizes] (treepolicy.north |- uct.south) -- node[lbl, right] {UCT::findBestNodeWithUCT} (treepolicy.north);
 \draw[composes] (tree.south) -- node[lbl, right] {raiz} (tree.south |- node.north);
 \draw[composes] (node.south) -- node[lbl, right] {1} (node.south |- state.north);
@@ -1118,13 +1116,13 @@ correspondentes.
 \draw[assoc] ($(console.west)+(0,0.3)$) -- ++(-0.6,0) |- (iagent.west);
 \draw[depends] (experiment.east) -| ($(mcts.south east)+(-0.5,0)$);
 \draw[depends] ($(analysis.north west)+(0.8,0)$) -- ($(experiment.south west)+(0.8,0)$);
-\draw[depends] (analysis.west) -- (minimax.east);
+\draw[depends] (analysis.east) -- (analysis.east -| minimax.west);
 \draw[assoc] (minimaxagent.north) -- (minimax.south);
-\draw[depends] (analysis.south) |- (minimaxagent.east);
+\draw[depends] (analysis.south) |- (minimaxagent.west);
 % MinimaxAgent implementa IAgent: notação de interface fornecida, para não
 % cruzar o diagrama.
-\draw (minimaxagent.west) -- ++(-0.7,0) node[draw, circle, fill=white, inner sep=2.5pt, anchor=east] {}
-  node[lbl, left=9pt] {IAgent};
+\draw (minimaxagent.east) -- ++(0.7,0) node[draw, circle, fill=white, inner sep=2.5pt, anchor=west] {}
+  node[lbl, right=9pt] {IAgent};
 
 \end{tikzpicture}
 \end{adjustbox}
@@ -1133,7 +1131,6 @@ triângulo: realização de interface; a tracejado com seta: dependência; a
 cheio: associação; com losango: composição; círculo: interface implementada pela classe a que está ligado. Membros sublinhados são estáticos.}
 \label{fig:uml}
 \end{figure}
-\end{landscape}
 
 % ==================================================================
 \section{Resultados, análise e discussão}
