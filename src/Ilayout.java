@@ -103,4 +103,15 @@ interface Ilayout
      * @return the children of the receiver
      */
     List<Ilayout> children();
+
+    /**
+     * Makes an independent copy of this layout. The simulations of MCTS copy the layout once and
+     * then play random moves on the copy, instead of generating every successor at each step.
+     *
+     * @pre true.
+     * @post this layout is unchanged; the result is equal to it, has the same turn and state, and
+     *       changing one never changes the other.
+     * @return a deep copy of this layout
+     */
+    Ilayout clone();
 }

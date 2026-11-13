@@ -176,7 +176,7 @@ class AnalysisTest
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         Analysis.run(Analysis.QUICK, new PrintStream(buffer, true, StandardCharsets.UTF_8));
         String out = buffer.toString(StandardCharsets.UTF_8);
-        for (int section = 1; section <= 8; section++)
+        for (int section = 1; section <= 10; section++)
         {
             assertTrue(out.contains("## " + section + ". "), "section " + section + "\n" + out);
         }
@@ -184,6 +184,8 @@ class AnalysisTest
         assertTrue(out.contains("value of the empty board: 0."), out);
         assertTrue(out.contains("| X in a corner (0) | [4] |"), out);
         assertTrue(out.contains("| **Mean** |"), out);
+        assertTrue(out.contains("| Time | MCTS (X) vs Perfect (O) |"), out);
+        assertTrue(out.contains("| Moves played | 50 |"), out);
     }
 
     @Test
@@ -191,7 +193,7 @@ class AnalysisTest
     void mainAcceptsQuick()
     {
         String out = TestUtils.captureOutput(() -> Analysis.main(new String[] {"quick"}));
-        assertTrue(out.contains("## 8. "), out);
+        assertTrue(out.contains("## 10. "), out);
     }
 
     @Test

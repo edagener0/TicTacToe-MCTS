@@ -1,12 +1,13 @@
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 
 /**
  * An agent that chooses its moves with Monte Carlo Tree Search (MCTS).
  *
  * <p>
- * Starting from a tree that only has the current position, MCTS repeats four phases until the time
- * limit runs out:
+ * Starting from a tree that only has the current position, MCTS repeats four phases until the
+ * resource runs out (a time limit or, with {@link #withSimulationLimit}, a number of simulations):
  * <ol>
  * <li><b>Selection</b>: descend from the root with the tree policy (by default {@link UCT}) until
  * reaching a leaf;</li>
@@ -35,8 +36,17 @@ public class MonteCarloTreeSearch implements IAgent
     /** Reward of a simulation that MAX loses. */
     public static final double LOSS = 0.0;
 
-    /** How long, in milliseconds, each search may run. */
-    private final long timeLimitMillis;
+    /** Number of cells of the board: the moves are the indexes {@code 0 .. CELLS - 1}. */
+    private static final int CELLS = Ilayout.N * Ilayout.M;
+
+    /** How long, in nanoseconds, each search may run ({@link Long#MAX_VALUE} for no limit). */
+    private final long timeLimitNanos;
+
+    /**
+     * How many simulations each search may run ({@link Integer#MAX_VALUE} for no limit). The
+     * search stops as soon as the root has at least this many visits.
+     */
+    private final int simulationLimit;
 
     /** The exploration constant {@code c} of the UCT formula. */
     private final double explorationConstant;
@@ -97,13 +107,56 @@ public class MonteCarloTreeSearch implements IAgent
     public MonteCarloTreeSearch(long timeLimitMillis, double explorationConstant, Random random,
             TreePolicy treePolicy)
     {
+        this(toNanos(timeLimitMillis), Integer.MAX_VALUE, explorationConstant, random, treePolicy);
+    }
+
+    /**
+     * Creates an MCTS agent whose resource is a number of simulations instead of time. The search
+     * no longer depends on the speed of the machine, so with a seeded {@code random} it always
+     * builds the same tree and plays the same moves.
+     *
+     * @pre {@code simulationLimit > 0}, {@code explorationConstant >= 0}, {@code random != null}
+     *      and {@code treePolicy != null}.
+     * @post each search stops as soon as the root has at least {@code simulationLimit} visits
+     *       (an iteration adds up to one simulation per successor, so it may run a few more).
+     * @param simulationLimit the number of simulations of each search
+     * @param explorationConstant the exploration constant {@code c}
+     * @param random the source of randomness of the simulations
+     * @param treePolicy the rule used in the selection phase
+     * @return the agent
+     * @throws IllegalArgumentException if any precondition does not hold
+     */
+    public static MonteCarloTreeSearch withSimulationLimit(int simulationLimit,
+            double explorationConstant, Random random, TreePolicy treePolicy)
+    {
+        if (simulationLimit <= 0)
+        {
+            throw new IllegalArgumentException("Simulation limit must be positive.");
+        }
+        return new MonteCarloTreeSearch(Long.MAX_VALUE, simulationLimit, explorationConstant, random,
+                treePolicy);
+    }
+
+    /**
+     * Creates an MCTS agent with the given resources. The public constructors and
+     * {@link #withSimulationLimit} check the limits before calling it.
+     *
+     * @pre {@code timeLimitNanos > 0} and {@code simulationLimit > 0}.
+     * @post the agent uses the given resources, constant, randomness and tree policy.
+     * @param timeLimitNanos the time budget of each search, in nanoseconds
+     * @param simulationLimit the number of simulations of each search
+     * @param explorationConstant the exploration constant {@code c}
+     * @param random the source of randomness of the simulations
+     * @param treePolicy the rule used in the selection phase
+     * @throws IllegalArgumentException if {@code explorationConstant}, {@code random} or
+     *         {@code treePolicy} is invalid
+     */
+    private MonteCarloTreeSearch(long timeLimitNanos, int simulationLimit,
+            double explorationConstant, Random random, TreePolicy treePolicy)
+    {
         if (treePolicy == null)
         {
             throw new IllegalArgumentException("Tree policy can't be null.");
-        }
-        if (timeLimitMillis <= 0)
-        {
-            throw new IllegalArgumentException("Time limit must be positive.");
         }
         if (!(explorationConstant >= 0.0))
         {
@@ -113,10 +166,29 @@ public class MonteCarloTreeSearch implements IAgent
         {
             throw new IllegalArgumentException("Random can't be null.");
         }
-        this.timeLimitMillis = timeLimitMillis;
+        this.timeLimitNanos = timeLimitNanos;
+        this.simulationLimit = simulationLimit;
         this.explorationConstant = explorationConstant;
         this.random = random;
         this.treePolicy = treePolicy;
+    }
+
+    /**
+     * Converts a time limit to nanoseconds, after checking it.
+     *
+     * @pre true.
+     * @post nothing changes.
+     * @param timeLimitMillis the time limit, in milliseconds
+     * @return the same limit, in nanoseconds (saturated at {@link Long#MAX_VALUE})
+     * @throws IllegalArgumentException if {@code timeLimitMillis <= 0}
+     */
+    private static long toNanos(long timeLimitMillis)
+    {
+        if (timeLimitMillis <= 0)
+        {
+            throw new IllegalArgumentException("Time limit must be positive.");
+        }
+        return TimeUnit.MILLISECONDS.toNanos(timeLimitMillis);
     }
 
     /**
@@ -141,9 +213,9 @@ public class MonteCarloTreeSearch implements IAgent
     }
 
     /**
-     * Builds the search tree for the given layout by running MCTS iterations until the time limit
-     * runs out. At least one iteration is always run, and the first one expands the root and
-     * simulates once from each of its children.
+     * Builds the search tree for the given layout by running MCTS iterations until the resource
+     * (time or number of simulations) runs out. At least one iteration is always run, and the
+     * first one expands the root and simulates once from each of its children.
      *
      * @pre {@code layout != null} and {@code !layout.isGameOver()}.
      * @post {@code layout} is unchanged; the root holds {@code layout}, it has one child per
@@ -157,7 +229,7 @@ public class MonteCarloTreeSearch implements IAgent
     public Tree search(Ilayout layout)
     {
         validate(layout);
-        long deadline = System.currentTimeMillis() + timeLimitMillis;
+        long start = System.nanoTime();
 
         Tree tree = new Tree(new Node(new State(layout)));
         Node root = tree.getRoot();
@@ -180,9 +252,26 @@ public class MonteCarloTreeSearch implements IAgent
                 }
             }
         }
-        while (System.currentTimeMillis() < deadline);
+        while (isResourceRemaining(root, start));
 
         return tree;
+    }
+
+    /**
+     * IS-TIME-REMAINING() of the pseudocode: tells whether the search may run another iteration.
+     * The time is measured with {@link System#nanoTime()}, which is monotonic and much finer than
+     * the 1 ms of {@link System#currentTimeMillis()}.
+     *
+     * @pre {@code root != null}.
+     * @post nothing changes.
+     * @param root the root of the tree being built
+     * @param start the value of {@link System#nanoTime()} when the search started
+     * @return {@code true} if neither the time nor the simulation limit has been reached
+     */
+    private boolean isResourceRemaining(Node root, long start)
+    {
+        return root.getState().getVisitCount() < simulationLimit
+                && System.nanoTime() - start < timeLimitNanos;
     }
 
     /**
@@ -225,6 +314,13 @@ public class MonteCarloTreeSearch implements IAgent
      * Simulation: from the layout of {@code node}, plays uniformly random moves until the game
      * ends. If the layout is already terminal, no move is played and its result is returned.
      *
+     * <p>
+     * The layout is copied once and the moves are played on the copy. Generating every successor
+     * at each step ({@link Ilayout#children()}) would copy the board once per empty cell only to
+     * keep one of the copies. Each move draws a cell uniformly at random and draws again if it is
+     * taken ({@link Ilayout#move(int)} returns {@code false}), so every empty cell has the same
+     * probability and no list of moves has to be built.
+     *
      * @pre {@code node != null}.
      * @post the tree is unchanged.
      * @param node the node where the simulation starts
@@ -234,11 +330,13 @@ public class MonteCarloTreeSearch implements IAgent
      */
     private double simulateRandomPlayout(Node node, ID maxPlayer)
     {
-        Ilayout current = node.getState().getLayout();
+        Ilayout current = node.getState().getLayout().clone();
         while (!current.isGameOver())
         {
-            List<Ilayout> successors = current.children();
-            current = successors.get(random.nextInt(successors.size()));
+            while (!current.move(random.nextInt(CELLS)))
+            {
+                // The cell was taken: draw another one.
+            }
         }
         return reward(current.getWinner(), maxPlayer);
     }

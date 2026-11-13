@@ -249,9 +249,9 @@ class MonteCarloTreeSearchTest
         @Timeout(5)
         void searchRespectsTheTimeLimit()
         {
-            long start = System.currentTimeMillis();
+            long start = System.nanoTime();
             agent(100).search(new Board());
-            long elapsed = System.currentTimeMillis() - start;
+            long elapsed = (System.nanoTime() - start) / 1_000_000;
             assertTrue(elapsed >= 100, "searched for " + elapsed + " ms");
             assertTrue(elapsed < 1000, "searched for " + elapsed + " ms");
         }
@@ -408,6 +408,89 @@ class MonteCarloTreeSearchTest
         {
             IAgent mcts = agent(THINK_MILLIS);
             assertEquals(ID.Blank, Experiment.playGame(mcts, mcts));
+        }
+
+        @Test
+        void neverLosesToAPerfectPlayer()
+        {
+            IAgent mcts = agent(THINK_MILLIS);
+            Minimax minimax = new Minimax();
+            for (int game = 0; game < 3; game++)
+            {
+                IAgent perfect = new MinimaxAgent(minimax, new Random(game));
+                assertEquals(ID.Blank, Experiment.playGame(mcts, perfect), "game " + game);
+                assertEquals(ID.Blank, Experiment.playGame(perfect, mcts), "game " + game);
+            }
+        }
+    }
+
+    @Nested
+    class SimulationLimit
+    {
+        /**
+         * Creates an agent limited by the number of simulations.
+         *
+         * @param simulations the simulation limit
+         * @param seed the seed of the simulations
+         * @return the agent
+         */
+        private MonteCarloTreeSearch limited(int simulations, long seed)
+        {
+            return MonteCarloTreeSearch.withSimulationLimit(simulations, UCT.DEFAULT_EXPLORATION,
+                    new Random(seed), UCT::findBestNodeWithUCT);
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+        void nonPositiveLimitIsRejected(int simulations)
+        {
+            assertThrows(IllegalArgumentException.class, () -> limited(simulations, 1));
+        }
+
+        @Test
+        void otherArgumentsAreChecked()
+        {
+            assertThrows(IllegalArgumentException.class, () -> MonteCarloTreeSearch
+                    .withSimulationLimit(10, -1, new Random(), UCT::findBestNodeWithUCT));
+            assertThrows(IllegalArgumentException.class, () -> MonteCarloTreeSearch
+                    .withSimulationLimit(10, 1, null, UCT::findBestNodeWithUCT));
+            assertThrows(IllegalArgumentException.class,
+                    () -> MonteCarloTreeSearch.withSimulationLimit(10, 1, new Random(), null));
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {1, 9, 100, 1000, 5000})
+        void stopsRightAfterTheLimit(int simulations)
+        {
+            // The first iteration simulates once from each of the 9 children, and every later
+            // iteration adds at most 9 simulations, so the search stops before limit + 9.
+            int visits = limited(simulations, 3).search(new Board()).getRoot().getState()
+                    .getVisitCount();
+            assertTrue(visits >= Math.max(simulations, 9), "visits " + visits);
+            assertTrue(visits < Math.max(simulations, 9) + 9, "visits " + visits);
+        }
+
+        @Test
+        void sameSeedBuildsTheSameTree()
+        {
+            Board board = TestUtils.boardOf(0);
+            Node a = limited(2000, 7).search(board).getRoot();
+            Node b = limited(2000, 7).search(board).getRoot();
+            assertEquals(a.getState().getVisitCount(), b.getState().getVisitCount());
+            for (int i = 0; i < a.getChildren().size(); i++)
+            {
+                State sa = a.getChildren().get(i).getState();
+                State sb = b.getChildren().get(i).getState();
+                assertEquals(sa.getVisitCount(), sb.getVisitCount(), "child " + i);
+                assertEquals(sa.getWinScore(), sb.getWinScore(), "child " + i);
+            }
+        }
+
+        @Test
+        void findsTheTacticalMoves()
+        {
+            assertEquals(2, limited(2000, 1).play(TestUtils.boardOf(0, 3, 1, 4)));
+            assertEquals(2, limited(2000, 1).play(TestUtils.boardOf(0, 4, 1)));
         }
     }
 }

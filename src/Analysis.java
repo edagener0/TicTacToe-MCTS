@@ -20,12 +20,16 @@ import java.util.function.IntFunction;
  * <li>visits and estimated values of the first moves, from the empty board;</li>
  * <li>effect of the exploration constant {@code c};</li>
  * <li>ablation of the MIN rule: the tree policy of the assignment against a variant where MIN
- * minimizes the UCB1 ({@link #minimizeUpperBound(Node, ID, double)}).</li>
+ * minimizes the UCB1 ({@link #minimizeUpperBound(Node, ID, double)});</li>
+ * <li>games against a perfect player ({@link MinimaxAgent});</li>
+ * <li>optimal replies in the opening positions with a fixed number of simulations
+ * ({@link MonteCarloTreeSearch#withSimulationLimit}).</li>
  * </ol>
  *
  * <p>
- * All random sources are seeded, but the search is limited by time, so the exact numbers change
- * slightly from run to run and from machine to machine.
+ * All random sources are seeded. Most searches are limited by time, so their exact numbers change
+ * slightly from run to run and from machine to machine; the last experiment is limited by the
+ * number of simulations, so it gives exactly the same numbers on every machine.
  *
  * @author Martim Neves
  */
@@ -92,6 +96,12 @@ public final class Analysis
         final int ablationGames;
         /** Searches run before measuring, so that the JIT compiler has warmed up. */
         final int warmup;
+        /** Budgets (ms) of the games against the perfect player. */
+        final long[] perfectTimes;
+        /** Games of each side against the perfect player. */
+        final int perfectGames;
+        /** Simulation limits of the openings experiment with a fixed number of simulations. */
+        final int[] simulationLimits;
 
         /**
          * Creates a configuration.
@@ -118,12 +128,16 @@ public final class Analysis
          * @param ablationGameTime budget (ms) of the games of the ablation
          * @param ablationGames games of each side between the two rules
          * @param warmup searches run before measuring
+         * @param perfectTimes budgets (ms) of the games against the perfect player
+         * @param perfectGames games of each side against the perfect player
+         * @param simulationLimits simulation limits of the fixed-simulations experiment
          */
         Config(int searchReps, long[] simTimes, long longTime, int longReps, long[] gameTimes,
                 int games, long[] optimalTimes, int positionStep, long[] openingTimes,
                 int openingTrials, long[] tacticalTimes, int tacticalTrials, long rootTime,
                 double[] cValues, long cTime, int cGames, long[] ablationTimes, long ablationGameTime,
-                int ablationGames, int warmup)
+                int ablationGames, int warmup, long[] perfectTimes, int perfectGames,
+                int[] simulationLimits)
         {
             this.searchReps = searchReps;
             this.simTimes = simTimes;
@@ -145,6 +159,9 @@ public final class Analysis
             this.ablationGameTime = ablationGameTime;
             this.ablationGames = ablationGames;
             this.warmup = warmup;
+            this.perfectTimes = perfectTimes;
+            this.perfectGames = perfectGames;
+            this.simulationLimits = simulationLimits;
         }
     }
 
@@ -152,12 +169,14 @@ public final class Analysis
     static final Config FULL = new Config(20, new long[] {1, 2, 5, 10, 50, 100}, 1000, 5,
             new long[] {1, 10}, 200, new long[] {1, 2, 5, 10}, 1, new long[] {1, 2, 5, 10}, 200,
             new long[] {1, 2, 5, 10, 50}, 100, 1000, new double[] {0, 0.2, 0.5, 1, Math.sqrt(2), 2, 4},
-            2, 200, new long[] {2, 10}, 5, 100, 30);
+            2, 200, new long[] {2, 10}, 5, 100, 30, new long[] {1, 2, 5, 10}, 200,
+            new int[] {250, 500, 1000, 2000, 5000, 10000});
 
     /** A tiny configuration that runs every experiment in a few seconds. */
     static final Config QUICK = new Config(1, new long[] {1}, 2, 1, new long[] {1}, 2,
             new long[] {1}, 400, new long[] {1}, 2, new long[] {1}, 2, 5,
-            new double[] {0, Math.sqrt(2)}, 1, 2, new long[] {1}, 1, 1, 1);
+            new double[] {0, Math.sqrt(2)}, 1, 2, new long[] {1}, 1, 1, 1, new long[] {1}, 1,
+            new int[] {50});
 
     /** This is a utility class: it is not meant to be instantiated. */
     private Analysis()
@@ -379,6 +398,8 @@ public final class Analysis
         root(config, out);
         exploration(config, minimax, uct, out);
         ablation(config, minimax, uct, out);
+        perfect(config, minimax, out);
+        fixedSimulations(config, minimax, out);
     }
 
     /**
@@ -487,18 +508,18 @@ public final class Analysis
 
         for (long t : config.optimalTimes)
         {
-            int[] hits = new int[count.length];
-            int total = 0;
+            double[] hits = new double[count.length];
+            double total = 0;
             for (int i = 0; i < used.size(); i++)
             {
                 Ilayout layout = used.get(i);
-                int move = mcts(t, UCT.DEFAULT_EXPLORATION, i, UCT::findBestNodeWithUCT)
-                        .play(layout);
-                if (minimax.optimalMoves(layout).contains(move))
-                {
-                    hits[layout.getAvailableMoves().size()]++;
-                    total++;
-                }
+                final int seed = i;
+                // One decision per position: its accuracy is 100 if it was optimal and 0 if not.
+                double hit = accuracy(minimax, layout,
+                        trial -> mcts(t, UCT.DEFAULT_EXPLORATION, seed, UCT::findBestNodeWithUCT), 1)
+                        / 100;
+                hits[layout.getAvailableMoves().size()] += hit;
+                total += hit;
             }
             StringBuilder row = new StringBuilder("| " + t + " ms |");
             for (int empty = 8; empty >= 2; empty--)
@@ -700,6 +721,69 @@ public final class Analysis
         out.println(Experiment.formatRow("Random (X) vs Variant (O)", randomVsWrong));
         out.println(Experiment.formatRow("Assignment (X) vs Variant (O)", goodVsWrong));
         out.println(Experiment.formatRow("Variant (X) vs Assignment (O)", wrongVsGood));
+        out.println();
+    }
+
+    /**
+     * Experiment 9: games against a perfect player, on both sides.
+     *
+     * @param config the sizes of the experiments
+     * @param minimax the reference
+     * @param out where the table is printed
+     */
+    private static void perfect(Config config, Minimax minimax, PrintStream out)
+    {
+        int n = config.perfectGames;
+        out.println("## 9. Games against a perfect player (" + n + " per side; X wins / O wins / draws)");
+        out.println();
+        out.println("| Time | MCTS (X) vs Perfect (O) | Perfect (X) vs MCTS (O) | MCTS losses [95% CI] |");
+        out.println("|---|---|---|---|");
+        for (long t : config.perfectTimes)
+        {
+            IAgent mcts = new MonteCarloTreeSearch(t, UCT.DEFAULT_EXPLORATION, new Random(40 + t));
+            IAgent perfect = new MinimaxAgent(minimax, new Random(50 + t));
+            int[] a = Experiment.playMatch(mcts, perfect, n);
+            int[] b = Experiment.playMatch(perfect, mcts, n);
+            out.println("| " + t + " ms | " + a[0] + " / " + a[1] + " / " + a[2] + " | " + b[0]
+                    + " / " + b[1] + " / " + b[2] + " | " + wilson(a[1] + b[0], 2 * n) + " |");
+        }
+        out.println();
+    }
+
+    /**
+     * Experiment 10: optimal replies in the openings with a fixed number of simulations, which
+     * gives the same numbers on every machine.
+     *
+     * @param config the sizes of the experiments
+     * @param minimax the reference
+     * @param out where the table is printed
+     */
+    private static void fixedSimulations(Config config, Minimax minimax, PrintStream out)
+    {
+        out.println("## 10. Optimal replies in the openings with a fixed number of simulations ("
+                + config.openingTrials + " decisions each)");
+        out.println();
+        StringBuilder header = new StringBuilder("| Moves played |");
+        StringBuilder rule = new StringBuilder("|---|");
+        for (int limit : config.simulationLimits)
+        {
+            header.append(' ').append(limit).append(" |");
+            rule.append("---|");
+        }
+        out.println(header);
+        out.println(rule);
+        for (int p = 0; p < OPENINGS.length; p++)
+        {
+            StringBuilder row = new StringBuilder("| " + OPENING_NAMES[p] + " |");
+            for (int limit : config.simulationLimits)
+            {
+                row.append(' ').append(pct(accuracy(minimax, board(OPENINGS[p]),
+                        trial -> MonteCarloTreeSearch.withSimulationLimit(limit,
+                                UCT.DEFAULT_EXPLORATION, new Random(trial), UCT::findBestNodeWithUCT),
+                        config.openingTrials))).append(" |");
+            }
+            out.println(row);
+        }
         out.println();
     }
 
